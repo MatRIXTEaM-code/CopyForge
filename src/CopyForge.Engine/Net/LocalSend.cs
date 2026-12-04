@@ -73,6 +73,14 @@ public sealed class LocalSendReceiver
 	/// <summary>When true, the SHA-256 of every received file is appended to received.sha256 in the receive folder (sha256sum format; check later with 'cfcopy hashcheck').</summary>
 	public bool HashLog { get; set; }
 
+	/// <summary>Most simultaneous connections; extra ones are dropped (protects against resource exhaustion).</summary>
+	public int MaxConnections { get; set; } = 16;
+
+	/// <summary>When true, https://this-pc:53317/ serves a small upload page so any browser can send files (still needs your accept/PIN).</summary>
+	public bool WebPage { get; set; }
+
+	private int _active;
+
 	public static LsConflict ParseConflict(string? s)
 	{
 		return (s ?? "").Trim().ToLowerInvariant() switch
@@ -129,8 +137,24 @@ public sealed class LocalSendReceiver
 
 	public void Start()
 	{
-		_listener = new TcpListener(_bind, Port);
-		_listener.Start();
+		if (_bind.Equals(IPAddress.Any) && Socket.OSSupportsIPv6)
+		{
+			try
+			{
+				_listener = new TcpListener(IPAddress.IPv6Any, Port);
+				_listener.Server.DualMode = true;
+				_listener.Start();
+			}
+			catch
+			{
+				_listener = null;
+			}
+		}
+		if (_listener == null)
+		{
+			_listener = new TcpListener(_bind, Port);
+			_listener.Start();
+		}
 		Port = ((IPEndPoint)_listener.LocalEndpoint).Port;
 	}
 
@@ -166,7 +190,29 @@ public sealed class LocalSendReceiver
 				{
 					break;
 				}
-				_ = Task.Run(() => HandleAsync(c, ct), ct);
+				if (Interlocked.Increment(ref _active) > MaxConnections)
+				{
+					Interlocked.Decrement(ref _active);
+					try
+					{
+						c.Dispose();
+					}
+					catch
+					{
+					}
+					continue;
+				}
+				_ = Task.Run(async delegate
+				{
+					try
+					{
+						await HandleAsync(c, ct).ConfigureAwait(false);
+					}
+					finally
+					{
+						Interlocked.Decrement(ref _active);
+					}
+				}, ct);
 			}
 		}
 	}
@@ -451,6 +497,30 @@ public sealed class LocalSendReceiver
 		await s.FlushAsync(ct).ConfigureAwait(false);
 	}
 
+	private static readonly string PageTemplate = "<!doctype html><meta charset=utf-8><meta name=viewport content=\"width=device-width,initial-scale=1\"><title>Send files</title>"
+		+ "<style>body{font:16px system-ui,sans-serif;background:#111;color:#eee;max-width:560px;margin:2em auto;padding:0 1em}button,input{font:inherit;margin:.4em 0}button{padding:.6em 1.4em}#L{white-space:pre-wrap;font:13px monospace;margin-top:1em}</style>"
+		+ "<h2>Send files to @NAME@</h2><p>Pick files (or a whole folder) and press Send. The owner of this PC is asked to accept.</p>"
+		+ "<input type=file id=f multiple><br><label>or a folder: <input type=file id=d webkitdirectory></label><br>"
+		+ "<input id=pin placeholder=\"PIN (only if asked)\"> <button id=go>Send</button><div id=L></div>"
+		+ "<script>const log=m=>{L.textContent+=m+\"\\n\"};go.onclick=async()=>{const files=[...f.files,...d.files];if(!files.length){log(\"Choose something first.\");return}"
+		+ "const fm={};files.forEach((x,i)=>{fm[\"f\"+i]={id:\"f\"+i,fileName:x.webkitRelativePath||x.name,size:x.size,fileType:x.type||\"application/octet-stream\"}});"
+		+ "const q=pin.value?(\"?pin=\"+encodeURIComponent(pin.value)):\"\";log(\"Waiting for the owner to accept...\");"
+		+ "let r;try{r=await fetch(\"/api/localsend/v2/prepare-upload\"+q,{method:\"POST\",headers:{\"Content-Type\":\"application/json\"},body:JSON.stringify({info:{alias:\"Web browser\",version:\"2.1\",deviceModel:\"Browser\",deviceType:\"web\",fingerprint:\"web\"+Math.random().toString(36).slice(2),port:0,protocol:\"https\",download:false},files:fm})})}catch(e){log(\"Could not connect.\");return}"
+		+ "if(r.status==204){log(\"Nothing to send (everything already exists).\");return}"
+		+ "if(!r.ok){log(r.status==401?\"Wrong PIN.\":r.status==403?\"The owner declined.\":\"Refused (\"+r.status+\").\");return}"
+		+ "const j=await r.json();let n=0;for(let i=0;i<files.length;i++){const id=\"f\"+i,t=j.files[id];if(!t)continue;log(\"Sending \"+files[i].name+\" ...\");"
+		+ "const u=await fetch(\"/api/localsend/v2/upload?sessionId=\"+encodeURIComponent(j.sessionId)+\"&fileId=\"+id+\"&token=\"+encodeURIComponent(t),{method:\"POST\",body:files[i]});"
+		+ "if(!u.ok){log(\"Failed: \"+files[i].name+\" (\"+u.status+\")\");return}n++}log(\"Done. \"+n+\" file(s) sent.\")}</script>";
+
+	private static async Task RespondHtmlAsync(Stream s, string html, CancellationToken ct)
+	{
+		byte[] body = Encoding.UTF8.GetBytes(html);
+		string head = $"HTTP/1.1 200 OK\r\nContent-Type: text/html; charset=utf-8\r\nCache-Control: no-store\r\nX-Content-Type-Options: nosniff\r\nContent-Length: {body.Length}\r\nConnection: keep-alive\r\n\r\n";
+		await s.WriteAsync(Encoding.ASCII.GetBytes(head), ct).ConfigureAwait(false);
+		await s.WriteAsync(body, ct).ConfigureAwait(false);
+		await s.FlushAsync(ct).ConfigureAwait(false);
+	}
+
 	private async Task HandleAsync(TcpClient tcp, CancellationToken ct)
 	{
 		using (tcp)
@@ -458,6 +528,10 @@ public sealed class LocalSendReceiver
 			try
 			{
 				IPAddress ip = ((IPEndPoint)tcp.Client.RemoteEndPoint!).Address;
+				if (ip.IsIPv4MappedToIPv6)
+				{
+					ip = ip.MapToIPv4();
+				}
 				using SslStream ssl = new SslStream(tcp.GetStream(), leaveInnerStreamOpen: false);
 				using (CancellationTokenSource hs = CancellationTokenSource.CreateLinkedTokenSource(ct))
 				{
@@ -508,6 +582,12 @@ public sealed class LocalSendReceiver
 	{
 		Stream s = c.S;
 		const string P = "/api/localsend/v2/";
+		if (WebPage && r.Method == "GET" && (r.Path == "/" || r.Path == "/index.html"))
+		{
+			string nm = System.Net.WebUtility.HtmlEncode(_alias);
+			await RespondHtmlAsync(s, PageTemplate.Replace("@NAME@", nm), ct).ConfigureAwait(false);
+			return true;
+		}
 		if (!r.Path.StartsWith(P, StringComparison.Ordinal))
 		{
 			await RespondAsync(s, 404, "Not Found", null, ct).ConfigureAwait(false);

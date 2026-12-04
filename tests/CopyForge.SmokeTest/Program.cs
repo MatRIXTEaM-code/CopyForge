@@ -453,6 +453,48 @@ internal static class Program
 					string hl = Path.Combine(cd, "received.sha256");
 					var hv = File.Exists(hl) ? HashFile.VerifyAsync(hl, cd, 2, null, CancellationToken.None).GetAwaiter().GetResult() : null;
 					Check("localsend hash log lists received files and verifies", r5.Ok && hv != null && hv.Ok == 2 && hv.Bad.Count == 0 && hv.Missing.Count == 0, hv == null ? "no log" : hv.Ok + " ok");
+					{
+						using var hh = new System.Net.Http.HttpClientHandler { ServerCertificateCustomValidationCallback = (_, _, _, _) => true };
+						using var web = new System.Net.Http.HttpClient(hh) { Timeout = TimeSpan.FromSeconds(10) };
+						string baseUrl = "https://127.0.0.1:" + rx.Port;
+						rx.WebPage = false;
+						var off = web.GetAsync(baseUrl + "/").GetAwaiter().GetResult();
+						rx.WebPage = true;
+						string page = web.GetStringAsync(baseUrl + "/").GetAwaiter().GetResult();
+						Check("localsend browser page is off by default and served when enabled", off.StatusCode == System.Net.HttpStatusCode.NotFound && page.Contains("Send files to RX2") && page.Contains("prepare-upload"), off.StatusCode + " / " + page.Length);
+						Directory.Delete(cd, true); Directory.CreateDirectory(cd); rx.HashLog = false;
+						string prep = "{\"info\":{\"alias\":\"Web browser\",\"version\":\"2.1\",\"deviceType\":\"web\",\"fingerprint\":\"web1\",\"port\":0,\"protocol\":\"https\",\"download\":false},\"files\":{\"f0\":{\"id\":\"f0\",\"fileName\":\"pics/one.txt\",\"size\":5,\"fileType\":\"text/plain\"}}}";
+						var pr1 = web.PostAsync(baseUrl + "/api/localsend/v2/prepare-upload?pin=7", new System.Net.Http.StringContent(prep, System.Text.Encoding.UTF8, "application/json")).GetAwaiter().GetResult();
+						string pj = pr1.Content.ReadAsStringAsync().GetAwaiter().GetResult();
+						using var pd = System.Text.Json.JsonDocument.Parse(pj);
+						string sid = pd.RootElement.GetProperty("sessionId").GetString()!; string tok = pd.RootElement.GetProperty("files").GetProperty("f0").GetString()!;
+						var up = web.PostAsync(baseUrl + "/api/localsend/v2/upload?sessionId=" + Uri.EscapeDataString(sid) + "&fileId=f0&token=" + Uri.EscapeDataString(tok), new System.Net.Http.ByteArrayContent(System.Text.Encoding.UTF8.GetBytes("hello"))).GetAwaiter().GetResult();
+						Check("localsend browser-style upload (what the page does) lands in a sub folder", up.IsSuccessStatusCode && File.ReadAllText(Path.Combine(cd, "pics", "one.txt")) == "hello", pr1.StatusCode + " " + up.StatusCode);
+						var okPeer = LocalSendClient.ProbeAsync(pr, TimeSpan.FromSeconds(3)).GetAwaiter().GetResult();
+						var badPeer = LocalSendClient.ProbeAsync(new LsPeer("x", "127.0.0.1", 1, "https", "", "desktop"), TimeSpan.FromSeconds(2)).GetAwaiter().GetResult();
+						Check("localsend reachability probe tells a live device from a dead one", okPeer && !badPeer);
+					}
+					{
+						var lim = new LocalSendReceiver(cd, "LIM", "", (a, b, offers) => null, System.Net.IPAddress.Loopback, 0, Path.Combine(root, "ls4.pfx"), false) { MaxConnections = 2 };
+						lim.Start(); using var cl = new CancellationTokenSource(); _ = lim.RunAsync(cl.Token);
+						var k1 = new System.Net.Sockets.TcpClient("127.0.0.1", lim.Port); var k2 = new System.Net.Sockets.TcpClient("127.0.0.1", lim.Port); Thread.Sleep(400);
+						var k3 = new System.Net.Sockets.TcpClient("127.0.0.1", lim.Port); k3.ReceiveTimeout = 3000; int rr3;
+						try { rr3 = k3.GetStream().ReadByte(); } catch (IOException) { rr3 = -1; } catch (System.Net.Sockets.SocketException) { rr3 = -1; }
+						Check("localsend receiver drops connections beyond its limit", rr3 == -1);
+						k1.Dispose(); k2.Dispose(); k3.Dispose(); cl.Cancel();
+					}
+					if (System.Net.Sockets.Socket.OSSupportsIPv6)
+					{
+						var ds = new LocalSendReceiver(cd, "DS", "", (a, b, offers) => null, System.Net.IPAddress.Any, 0, Path.Combine(root, "ls5.pfx"), false);
+						ds.Start(); using var cds = new CancellationTokenSource(); _ = ds.RunAsync(cds.Token);
+						using var hh2 = new System.Net.Http.HttpClientHandler { ServerCertificateCustomValidationCallback = (_, _, _, _) => true };
+						using var w2 = new System.Net.Http.HttpClient(hh2) { Timeout = TimeSpan.FromSeconds(8) };
+						bool v4 = false, v6 = false;
+						try { v4 = w2.GetAsync("https://127.0.0.1:" + ds.Port + "/api/localsend/v2/info").GetAwaiter().GetResult().IsSuccessStatusCode; } catch { }
+						try { v6 = w2.GetAsync("https://[::1]:" + ds.Port + "/api/localsend/v2/info").GetAwaiter().GetResult().IsSuccessStatusCode; } catch { }
+						Check("localsend receiver answers on IPv4 and IPv6", v4 && v6, "v4=" + v4 + " v6=" + v6);
+						cds.Cancel();
+					}
 					Check("localsend parses conflict names", LocalSendReceiver.ParseConflict("skip") == LsConflict.Skip && LocalSendReceiver.ParseConflict("Overwrite") == LsConflict.Overwrite && LocalSendReceiver.ParseConflict("x") == LsConflict.Rename);
 					cx.Cancel();
 				}

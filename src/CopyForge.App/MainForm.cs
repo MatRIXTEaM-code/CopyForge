@@ -699,6 +699,7 @@ public sealed class MainForm : Form
 			LocalSendReceiver rcv = new LocalSendReceiver(folder, alias, _cfg.LocalSendPin, AskLocalSend, System.Net.IPAddress.Any, 53317, LsCertPath, discovery: true);
 			rcv.Conflict = CopyForge.Engine.Net.LocalSendReceiver.ParseConflict(_cfg.LocalSendConflict);
 			rcv.ConflictFor = ConflictForDevice;
+			rcv.WebPage = _cfg.LocalSendWeb;
 			rcv.Log += delegate(string m)
 			{
 				lock (_lsRecent)
@@ -794,7 +795,7 @@ public sealed class MainForm : Form
 			{
 				ShowMain();
 				chosen = LsPickForm.Pick(this, who, ip, offers, _lsFolder);
-				if (chosen != null && chosen.Count == offers.Count && who.Length > 0 && HudDialog.Confirm(this, "TRUST THIS DEVICE?", $"Accept future transfers from \"{who}\" without asking?\n\nDevices are recognised by name only, so anyone on your network who uses the same name would be accepted too.", danger: false, "ALWAYS", "JUST THIS TIME"))
+				if (chosen != null && chosen.Count == offers.Count && who.Length > 0 && !who.Equals("Web browser", StringComparison.OrdinalIgnoreCase) && HudDialog.Confirm(this, "TRUST THIS DEVICE?", $"Accept future transfers from \"{who}\" without asking?\n\nDevices are recognised by name only, so anyone on your network who uses the same name would be accepted too.", danger: false, "ALWAYS", "JUST THIS TIME"))
 				{
 					_cfg.LocalSendTrusted.Add(who);
 					SaveSettings();
@@ -884,6 +885,22 @@ public sealed class MainForm : Form
 				SaveSettings();
 			});
 		}
+		menu.Items.Add("LocalSend browser upload page: " + (_cfg.LocalSendWeb ? "ON (click to turn off)" : "off (click to turn on)"), null, delegate
+		{
+			_cfg.LocalSendWeb = !_cfg.LocalSendWeb;
+			SaveSettings();
+			if (_ls != null)
+			{
+				_ls.WebPage = _cfg.LocalSendWeb;
+			}
+			_log.Add("LOCALSEND  -  browser upload page " + (_cfg.LocalSendWeb ? "ON: open https://this-pc:53317/ in any browser on the network" : "off"), Theme.Accent);
+		});
+		menu.Items.Add("Keep CopyForge window on top: " + (_cfg.AlwaysOnTop ? "ON (click to turn off)" : "off (click to turn on)"), null, delegate
+		{
+			_cfg.AlwaysOnTop = !_cfg.AlwaysOnTop;
+			TopMost = _cfg.AlwaysOnTop;
+			SaveSettings();
+		});
 		menu.Items.Add("Recent LocalSend transfers", null, delegate
 		{
 			List<LsHistoryEntry> hist = LsHistory.Read(12);

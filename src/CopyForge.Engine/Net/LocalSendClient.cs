@@ -23,6 +23,23 @@ public sealed record LsSendResult(bool Ok, string Message, int Files, long Bytes
 /// <summary>Sends files to a device running the LocalSend app (protocol v2).</summary>
 public static class LocalSendClient
 {
+	/// <summary>True when the device answers on its LocalSend port (a false result usually means a firewall or a different network).</summary>
+	public static async Task<bool> ProbeAsync(LsPeer p, TimeSpan timeout)
+	{
+		try
+		{
+			using HttpClientHandler h = new HttpClientHandler { ServerCertificateCustomValidationCallback = (_, _, _, _) => true };
+			using HttpClient http = new HttpClient(h) { Timeout = timeout };
+			string host = p.Ip.Contains(':') ? "[" + p.Ip + "]" : p.Ip;
+			using HttpResponseMessage r = await http.GetAsync(p.Protocol + "://" + host + ":" + p.Port + "/api/localsend/v2/info").ConfigureAwait(false);
+			return r.IsSuccessStatusCode;
+		}
+		catch
+		{
+			return false;
+		}
+	}
+
 	/// <summary>Announces this PC on the multicast group and collects the devices that answer.</summary>
 	public static async Task<List<LsPeer>> DiscoverAsync(TimeSpan wait, CancellationToken ct)
 	{

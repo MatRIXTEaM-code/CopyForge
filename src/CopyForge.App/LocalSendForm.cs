@@ -300,11 +300,13 @@ internal sealed class LocalSendForm : Form
 		{
 			_peers = await LocalSendClient.DiscoverAsync(TimeSpan.FromSeconds(3), _cts.Token);
 			_list.Items.Clear();
-			foreach (LsPeer p in _peers)
+			bool[] reach = await Task.WhenAll(_peers.Select(async (LsPeer p) => await LocalSendClient.ProbeAsync(p, TimeSpan.FromSeconds(2))));
+			for (int i = 0; i < _peers.Count; i++)
 			{
-				_list.Items.Add($"{p.Alias}   ({p.Ip})");
+				_list.Items.Add($"{_peers[i].Alias}   ({_peers[i].Ip})" + (reach[i] ? "" : "   [NOT REACHABLE]"));
 			}
-			_lblStatus.Text = (_peers.Count == 0) ? "No devices found. Open LocalSend on the other device (same network) and try again; UDP 53317 must be allowed in the firewall." : (_peers.Count + " device(s) found. Pick one and press SEND.");
+			int blocked = reach.Count((bool b) => !b);
+			_lblStatus.Text = (_peers.Count == 0) ? "No devices found. Open LocalSend on the other device (same network) and try again; UDP 53317 must be allowed in the firewall." : (_peers.Count + " device(s) found" + ((blocked > 0) ? ($", {blocked} not reachable on TCP 53317 (check the firewall on that device and that both are on the same network). ") : ". ") + "Pick one and press SEND.");
 		}
 		catch (Exception ex)
 		{

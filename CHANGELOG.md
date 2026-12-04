@@ -1,5 +1,15 @@
 # Changelog
 
+## 3.22.0
+
+- LocalSend receiving: connection limit (16 at once, extras are dropped) so a flood of connections cannot exhaust the PC.
+- LocalSend receiving: also listens on IPv6 (dual-stack), so devices that reach this PC by an IPv6 address can connect.
+- LocalSend receiving: optional browser upload page. Turn it on from the tray menu (or `cfcopy localsend --web`) and any browser on the network can open https://this-pc:53317/ to send files, with no app installed. It still asks you to accept (or needs the PIN) and cannot be made a trusted device.
+- LocalSend window: after Find, each device is checked on its LocalSend port and flagged "[NOT REACHABLE]" with a firewall hint when it does not answer.
+- Tray menu: quick toggle for the browser upload page and for keeping the window on top.
+- scripts/selftest.ps1: command-line self-test for Windows.
+- 4 new smoke tests (103 total).
+
 ## 3.21.0
 
 - LocalSend receiving: `cfcopy localsend --hash-log` appends the SHA-256 of every received file to received.sha256 in the receive folder (check it later with `cfcopy hashcheck`).
