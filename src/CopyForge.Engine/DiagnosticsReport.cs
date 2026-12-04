@@ -122,7 +122,7 @@ public static class DiagnosticsReport
 							BusInfo bus = Native.ProbeBus(driveInfo.Name);
 							if (bus.IsUsb2OrOlder)
 							{
-								Line("WARN", $"{driveInfo.Name}  is connected over {bus.Describe()}: about 30-40 MB/s at best. Move it to a USB 3 (blue or SS) port for faster copies.");
+								Line("WARN", $"{driveInfo.Name}  is reported by Windows as {bus.Describe()}: about 30-40 MB/s at best. Try a USB 3 (blue or SS) port for faster copies. (Windows can report this wrongly; trust the measured speed in the last job if it is higher.)");
 							}
 							else if (bus.IsUsb)
 							{
@@ -264,7 +264,23 @@ public static class DiagnosticsReport
 						}
 						else
 						{
-							Line("WARN", "Destination and its parent do not exist: " + fullPath);
+							bool gone = false;
+							try
+							{
+								string rootOfDest = Path.GetPathRoot(fullPath) ?? "";
+								gone = rootOfDest.Length > 0 && !new DriveInfo(rootOfDest).IsReady;
+							}
+							catch
+							{
+							}
+							if (gone)
+							{
+								Line("INFO", "Destination drive is not connected or was ejected (for example after a job that ejects when done): " + fullPath);
+							}
+							else
+							{
+								Line("WARN", "Destination and its parent do not exist: " + fullPath);
+							}
 						}
 					}
 					if (text != null && hashSet.Contains(text))

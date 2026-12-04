@@ -1,5 +1,10 @@
 # Changelog
 
+## 3.22.2
+
+- Diagnostics: a destination drive that is not ready (ejected after the last job, or unplugged) is now reported as information, not as a "does not exist" warning.
+- USB 2.0 warnings now say "Windows reports ..." and the end of a job notes when the measured speed (more than 45 MB/s through the drive) shows Windows reported the USB version wrongly.
+
 ## 3.22.1
 
 - The source-folder picker title now says files are not shown there and to use + FILE to pick files (Windows folder pickers only list folders).

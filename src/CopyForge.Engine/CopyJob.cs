@@ -1076,6 +1076,18 @@ public sealed class CopyJob
 				}
 			}
 		}
+		try
+		{
+			double secs = _sw.Elapsed.TotalSeconds;
+			double ioMbs = (secs > 0.0) ? (Interlocked.Read(ref _bytesDone) / 1048576.0 / secs) : 0.0;
+			if (secs >= 20.0 && ioMbs > 45.0 && (Native.ProbeBus(_dest).IsUsb2OrOlder || Native.ProbeBus(_o.Sources.Count > 0 ? _o.Sources[0] : "").IsUsb2OrOlder))
+			{
+				Info($"Note: Windows reported USB 2.0, but this job moved about {ioMbs:0} MB/s through the drive, more than USB 2.0 can do. It is probably on a faster USB port and Windows reported the version wrongly.");
+			}
+		}
+		catch
+		{
+		}
 		Info($"Methods used: block-clone {_nClone}, windows-native {_nNative}, direct {_nDirect}, buffered {_nBuffered}, parallel-chunk {_nChunk}, split {_nSplit}, in-place {_nInPlace}; retries {_nRetries}.");
 		if (_nBadMedia > 0)
 		{
@@ -1932,7 +1944,7 @@ public sealed class CopyJob
 		BusInfo bus = Native.ProbeBus(path);
 		if (bus.IsUsb2OrOlder)
 		{
-			Info($"WARNING: the {role} drive is connected over {bus.Describe()} - expect about 30-40 MB/s at best. A USB 3 (blue or SS) port is much faster.");
+			Info($"WARNING: Windows reports the {role} drive as {bus.Describe()} - that would mean about 30-40 MB/s at best. A USB 3 (blue or SS) port is much faster. (Windows sometimes reports this wrongly; the end of the job says if the speed disagrees.)");
 		}
 	}
 
