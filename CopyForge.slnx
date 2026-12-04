@@ -2,6 +2,7 @@
   <Folder Name="/src/">
     <Project Path="src/CopyForge.App/CopyForge.App.csproj" />
     <Project Path="src/CopyForge.Cli/CopyForge.Cli.csproj" />
+    <Project Path="src/CopyForge.Setup/CopyForge.Setup.csproj" />
     <Project Path="src/CopyForge.Engine/CopyForge.Engine.csproj" />
   </Folder>
   <Folder Name="/tests/">

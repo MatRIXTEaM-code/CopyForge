@@ -1,5 +1,12 @@
 # Changelog
 
+## 3.23.0
+
+- New installer, CopyForgeSetup.exe: installs for the current user (no administrator prompt) into %LOCALAPPDATA%\Programs\CopyForge, with Start Menu and optional Desktop shortcuts, optional PATH entry so `cfcopy` works in any terminal, an Add/Remove Programs entry and Uninstall.exe. Warns if the .NET 10 Desktop Runtime is missing.
+- Silent install: `CopyForgeSetup.exe /S` (optionally `/D=C:\Tools\CopyForge`). Silent uninstall: `Uninstall.exe /uninstall /S`.
+- Uninstall removes files, shortcuts, PATH entry, Explorer right-click items and the registry entry; asks whether to delete settings and history.
+- CopyForge.exe accepts `--remove-shell` (removes the Explorer right-click items and exits; used by the uninstaller).
+
 ## 3.22.2
 
 - Diagnostics: a destination drive that is not ready (ejected after the last job, or unplugged) is now reported as information, not as a "does not exist" warning.

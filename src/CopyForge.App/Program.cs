@@ -10,6 +10,11 @@ internal static class Program
 	[STAThread]
 	private static void Main(string[] args)
 	{
+		if (args.Length == 1 && args[0] == "--remove-shell")
+		{
+			ShellMenu.Remove();
+			return;
+		}
 		using SingleInstance singleInstance = new SingleInstance();
 		if (!singleInstance.IsFirst && args.Length != 0 && SingleInstance.Forward(args))
 		{

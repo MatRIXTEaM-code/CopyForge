@@ -19,7 +19,12 @@ jobs:
           dotnet publish src/CopyForge.App -c Release -r win-x64 --self-contained false -p:PublishSingleFile=true -p:DebugType=None -o out
           dotnet publish src/CopyForge.Cli -c Release -r win-x64 --self-contained false -p:PublishSingleFile=true -p:DebugType=None -o out
           cd out
-          Get-FileHash CopyForge.exe,cfcopy.exe -Algorithm SHA256 | ForEach-Object { "$($_.Hash.ToLower())  $(Split-Path $_.Path -Leaf)" } | Out-File SHA256SUMS.txt -Encoding ascii
+          Compress-Archive -Path CopyForge.exe,cfcopy.exe -DestinationPath ../payload.zip
+          cd ..
+          dotnet publish src/CopyForge.Setup -c Release -r win-x64 --self-contained false -p:PublishSingleFile=true -p:DebugType=None "-p:PayloadZip=$PWD/payload.zip" -o setupout
+          Copy-Item setupout/CopyForgeSetup.exe out/CopyForgeSetup.exe
+          cd out
+          Get-FileHash CopyForge.exe,cfcopy.exe,CopyForgeSetup.exe -Algorithm SHA256 | ForEach-Object { "$($_.Hash.ToLower())  $(Split-Path $_.Path -Leaf)" } | Out-File SHA256SUMS.txt -Encoding ascii
           $sums = Get-Content SHA256SUMS.txt -Raw
           "## SHA-256 checksums`n`n``````n$sums``````n`nCheck a download with: ``Get-FileHash CopyForge.exe -Algorithm SHA256``" | Out-File notes.md -Encoding utf8
       - uses: softprops/action-gh-release@v2
@@ -27,6 +32,7 @@ jobs:
           files: |
             out/CopyForge.exe
             out/cfcopy.exe
+            out/CopyForgeSetup.exe
             out/SHA256SUMS.txt
           body_path: out/notes.md
           generate_release_notes: true

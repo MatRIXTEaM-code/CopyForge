@@ -12,6 +12,10 @@ A fast, verifying file copy tool for Windows, in the spirit of FastCopy. Clean-r
 - `fakecheck`: fake-capacity drive test
 - Job history, diagnostics report
 
+## Install
+
+Download `CopyForgeSetup.exe` from the latest release and run it (per-user, no admin needed). Silent: `CopyForgeSetup.exe /S`. Uninstall from Settings > Apps, or run `Uninstall.exe` in the install folder. The setup is unsigned, so Windows SmartScreen may warn; check the SHA-256 in `SHA256SUMS.txt`.
+
 ## Requirements
 Windows 10/11 x64 and the [.NET 10 Desktop Runtime](https://dotnet.microsoft.com/download/dotnet/10.0). Builds are framework-dependent single-file executables.
 
