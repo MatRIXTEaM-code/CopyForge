@@ -1316,7 +1316,7 @@ public sealed class MainForm : Form
 	{
 		using FolderBrowserDialog folderBrowserDialog = new FolderBrowserDialog
 		{
-			Description = "Choose a source folder",
+			Description = "Choose a source folder  (files are not shown here - use + FILE to pick files)",
 			UseDescriptionForTitle = true
 		};
 		if (folderBrowserDialog.ShowDialog(this) == DialogResult.OK)

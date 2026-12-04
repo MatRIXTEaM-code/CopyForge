@@ -1,5 +1,9 @@
 # Changelog
 
+## 3.22.1
+
+- The source-folder picker title now says files are not shown there and to use + FILE to pick files (Windows folder pickers only list folders).
+
 ## 3.22.0
 
 - LocalSend receiving: connection limit (16 at once, extras are dropped) so a flood of connections cannot exhaust the PC.
