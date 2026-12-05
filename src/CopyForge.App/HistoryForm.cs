@@ -66,6 +66,14 @@ internal sealed class HistoryForm : Form
 
 	private bool _rechecking;
 
+	private readonly HudButton _bRetry = new HudButton
+	{
+		Text = "Retry newest"
+	};
+
+	/// <summary>Set when the user pressed "Retry newest": the main window should run these options again.</summary>
+	public JobOptions? RetryOptions { get; private set; }
+
 	private readonly HudButton _bClear = new HudButton
 	{
 		Text = "Clear history",
@@ -97,14 +105,14 @@ internal sealed class HistoryForm : Form
 		BackColor = Theme.Bg;
 		base.Padding = new Padding(10);
 		base.StartPosition = FormStartPosition.CenterParent;
-		base.ClientSize = new Size(1300, 700);
+		base.ClientSize = new Size(1500, 700);
 		MinimumSize = SizeFromClientSize(new Size(760, 440));
 		base.KeyPreview = true;
 		NativeUi.DarkTitleBar(this);
 		NativeUi.DarkScroll(_rtb);
 		_panel.Dock = DockStyle.Fill;
 		base.Controls.Add(_panel);
-		_panel.Controls.AddRange(_search, _rtb, _bRefresh, _bCopy, _bRecheck, _bRobo, _bHash, _bPreset, _bClear, _bClose, _stat);
+		_panel.Controls.AddRange(_search, _rtb, _bRefresh, _bCopy, _bRecheck, _bRobo, _bHash, _bPreset, _bRetry, _bClear, _bClose, _stat);
 		_panel.Resize += delegate
 		{
 			DoLayout();
@@ -218,6 +226,23 @@ internal sealed class HistoryForm : Form
 				SetStat("COPY FAILED: " + ex.Message, Theme.Bad);
 			}
 		};
+		_bRetry.Click += delegate
+		{
+			HistoryEntry e = JobHistory.Read(1, _search.Text).FirstOrDefault();
+			if (e == null || e.Options == null)
+			{
+				SetStat("NEWEST JOB HAS NO SAVED OPTIONS (OLDER ENTRY)", Theme.Warn);
+				return;
+			}
+			if (e.Options.Mode == JobMode.Delete)
+			{
+				SetStat("DELETE JOBS ARE NEVER REPEATED FROM HERE", Theme.Warn);
+				return;
+			}
+			RetryOptions = e.Options.Clone();
+			base.DialogResult = DialogResult.OK;
+			Close();
+		};
 		_bPreset.Click += delegate
 		{
 			HistoryEntry e = JobHistory.Read(1, _search.Text).FirstOrDefault();
@@ -327,8 +352,9 @@ internal sealed class HistoryForm : Form
 			_bRobo.SetBounds(554, y, 170, 36);
 			_bHash.SetBounds(732, y, 150, 36);
 			_bPreset.SetBounds(890, y, 140, 36);
+			_bRetry.SetBounds(1038, y, 140, 36);
 			_bClose.SetBounds(width - 12 - 120, y, 120, 36);
-			_stat.SetBounds(1038, y, Math.Max(10, width - 1038 - 144), 36);
+			_stat.SetBounds(1186, y, Math.Max(10, width - 1186 - 144), 36);
 		}
 	}
 

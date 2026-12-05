@@ -81,6 +81,8 @@ internal sealed class AppSettings
 
 	public string OnError { get; set; } = "";
 
+	public string NotifyUrl { get; set; } = "";
+
 	public bool AlwaysOnTop { get; set; }
 
 

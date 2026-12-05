@@ -164,6 +164,11 @@ internal sealed class SettingsForm : Form
 		Hint = "run only when a job ends with errors: C:\\scripts\\on-error.cmd"
 	};
 
+	private readonly HudField _fNotify = new HudField
+	{
+		Hint = "phone alert when a job ends: https://ntfy.sh/your-secret-topic (summary only, no file names)"
+	};
+
 	private readonly HudCheck _chkManifest = new HudCheck
 	{
 		Text = "Write a SHA-256 checksum manifest (cfmanifest.json) after each copy"
@@ -229,7 +234,7 @@ internal sealed class SettingsForm : Form
 		BackColor = Theme.Bg;
 		base.Padding = new Padding(10);
 		base.StartPosition = FormStartPosition.CenterParent;
-		base.ClientSize = new Size(1080, 560);
+		base.ClientSize = new Size(1080, 604);
 		base.FormBorderStyle = FormBorderStyle.FixedDialog;
 		base.MaximizeBox = (base.MinimizeBox = false);
 		base.ShowInTaskbar = false;
@@ -237,7 +242,7 @@ internal sealed class SettingsForm : Form
 		NativeUi.DarkTitleBar(this);
 		_panel.Dock = DockStyle.Fill;
 		base.Controls.Add(_panel);
-		_panel.Controls.AddRange(_lblMethod, _segMethod, _lblVerify, _segVerify, _chkClone, _chkEject, _chkDirect, _stLimit, _chkSkipVerify, _chkLog, _chkShutdown, _chkVersions, _stResume, _stParity, _bRepair, _bLocalSend, _chkPlug, _chkTop, _lblHook, _fHook, _fErrHook, _stChunks, _stRetries, _stWait, _chkManifest, _chkSign, _chkDelta, _chkAuto, _chkVss, _chkShell, _lblInfo, _bReset, _bAudit, _bClose);
+		_panel.Controls.AddRange(_lblMethod, _segMethod, _lblVerify, _segVerify, _chkClone, _chkEject, _chkDirect, _stLimit, _chkSkipVerify, _chkLog, _chkShutdown, _chkVersions, _stResume, _stParity, _bRepair, _bLocalSend, _chkPlug, _chkTop, _lblHook, _fHook, _fErrHook, _fNotify, _stChunks, _stRetries, _stWait, _chkManifest, _chkSign, _chkDelta, _chkAuto, _chkVss, _chkShell, _lblInfo, _bReset, _bAudit, _bClose);
 		_lblMethod.SetBounds(20, 42, 300, 14);
 		_segMethod.SetBounds(20, 60, 500, 28);
 		_stChunks.SetBounds(20, 104, 300, 26);
@@ -264,13 +269,14 @@ internal sealed class SettingsForm : Form
 		_lblHook.SetBounds(560, 374, 500, 14);
 		_fHook.SetBounds(560, 392, 500, 28);
 		_fErrHook.SetBounds(560, 458, 500, 28);
+		_fNotify.SetBounds(560, 494, 500, 28);
 		_chkShell.SetBounds(20, 426, 480, 22);
 		_chkPlug.SetBounds(560, 428, 500, 22);
 		_lblInfo.SetBounds(20, 456, 1040, 46);
 		_lblInfo.Text = "AUTO uses Windows' own copy (instant on ReFS / offload-capable storage) when source and destination are on the same drive, and the CopyForge pipeline otherwise. Block cloning is tried first on same-volume ReFS copies. Workers per big file: AUTO only splits very large files between fast SSDs. Settings file: " + AppSettings.FilePath;
-		_bReset.SetBounds(20, 510, 110, 34);
-		_bAudit.SetBounds(146, 510, 170, 34);
-		_bClose.SetBounds(930, 510, 130, 34);
+		_bReset.SetBounds(20, 554, 110, 34);
+		_bAudit.SetBounds(146, 554, 170, 34);
+		_bClose.SetBounds(930, 554, 130, 34);
 		_bRepair.SetBounds(332, 510, 220, 34);
 		_bLocalSend.SetBounds(560, 510, 150, 34);
 		_segMethod.SelectedIndex = Math.Clamp(cfg.MethodIndex, 0, 2);
@@ -292,6 +298,7 @@ internal sealed class SettingsForm : Form
 		_chkPlug.Checked = cfg.CheckOnPlug;
 		_chkTop.Checked = cfg.AlwaysOnTop;
 		_fHook.Text = cfg.OnFinish;
+		_fNotify.Text = cfg.NotifyUrl;
 		_fErrHook.Text = cfg.OnError;
 		_chkManifest.Checked = cfg.Manifest;
 		_chkSign.Checked = cfg.SignManifest;
@@ -412,6 +419,7 @@ internal sealed class SettingsForm : Form
 			_chkPlug.Checked = false;
 			_chkTop.Checked = false;
 			_fHook.Text = "";
+			_fNotify.Text = "";
 			_fErrHook.Text = "";
 			HudCheck chkManifest = _chkManifest;
 			HudCheck chkSign = _chkSign;
@@ -522,6 +530,13 @@ internal sealed class SettingsForm : Form
 			if (!_loading)
 			{
 				_cfg.OnError = _fErrHook.Text.Trim();
+			}
+		};
+		_fNotify.Inner.TextChanged += delegate
+		{
+			if (!_loading)
+			{
+				_cfg.NotifyUrl = _fNotify.Text.Trim();
 			}
 		};
 		_fHook.Inner.TextChanged += delegate

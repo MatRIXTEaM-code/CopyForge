@@ -1,6 +1,6 @@
 # Security notes
 
-Last full review: 2026-12-05 (v3.24.0). Reviewed by reading the code; no external penetration test.
+Last full review: 2026-12-05 (v3.25.0). Reviewed by reading the code; no external penetration test.
 
 ## What was checked
 
@@ -15,6 +15,7 @@ Last full review: 2026-12-05 (v3.24.0). Reviewed by reading the code; no externa
 | Job files (`cfcopy run`) | A job file runs cfcopy commands as you, including `--on-finish`. Only run job files you trust, as with any script. |
 | Installer (new in 3.23.0) | Per-user, no elevation. Zip entries are checked against path escape. Fixed in 3.24.0: the uninstaller used to delete every file in the install folder; it now removes only CopyForge's own files and the folder only if empty. Setup no longer installs into a non-empty folder that is not CopyForge's (it uses a `CopyForge` subfolder). |
 | Installer trust | Setup and the exes are not code-signed, so SmartScreen warns. Verify downloads with `SHA256SUMS.txt`. |
+| Notifications (3.25.0) | Optional. Sends one summary line to the address you set; no file names or paths. https required (http only for private addresses), no redirects followed, 10 second timeout, nothing sent for dry runs. Anyone who can read the address (an ntfy topic name) can read the summaries, so use a long random topic. |
 | Settings / history / presets | Plain JSON in `%APPDATA%\CopyForge`; no secrets stored except the LocalSend PIN and trusted device names (user-readable, like the rest of the profile). |
 
 ## Known limits

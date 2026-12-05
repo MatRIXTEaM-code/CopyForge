@@ -53,6 +53,12 @@ public sealed class LocalSendReceiver
 		public IPAddress Ip = IPAddress.None;
 		public Dictionary<string, Item> Items = new Dictionary<string, Item>();
 		public DateTime Last = DateTime.UtcNow;
+
+		public string Alias = "";
+
+		public int Verified;
+
+		public int Mismatched;
 	}
 
 	private const int MaxFiles = 10000;
@@ -864,7 +870,7 @@ public sealed class LocalSendReceiver
 			{
 				DropSession("Previous transfer timed out.");
 			}
-			_session = new Session { Id = Guid.NewGuid().ToString("N"), Ip = ip };
+			_session = new Session { Id = Guid.NewGuid().ToString("N"), Ip = ip, Alias = senderAlias };
 		}
 		bool ok;
 		try
@@ -964,6 +970,13 @@ public sealed class LocalSendReceiver
 				{
 				}
 				Say("Checksum mismatch, discarded: " + it.Rel);
+				lock (_lock)
+				{
+					if (_session != null)
+					{
+						_session.Mismatched++;
+					}
+				}
 				await RespondAsync(s, 422, "Unprocessable Entity", null, ct).ConfigureAwait(false);
 				return true;
 			}
@@ -1000,11 +1013,19 @@ public sealed class LocalSendReceiver
 		lock (_lock)
 		{
 			it.Done = true;
+			if (it.Sha256 != null && _session != null)
+			{
+				_session.Verified++;
+			}
 			Say("Received " + it.Rel + " (" + it.Size.ToString("N0") + " bytes)");
 			if (_session != null && _session.Items.Values.All(x => x.Done))
 			{
+				Session fin = _session;
 				_session = null;
 				Say("Transfer complete.");
+				int total = fin.Items.Count;
+				string msg = fin.Verified == total ? ("all " + total + " file(s) matched the sender's checksum") : (fin.Verified + " of " + total + " file(s) had a sender checksum and matched");
+				LsHistory.Add(new LsHistoryEntry { Direction = "received", Device = fin.Alias, Address = fin.Ip.ToString(), Files = total, Bytes = fin.Items.Values.Sum(x => x.Size), Ok = fin.Mismatched == 0, Message = "finished: " + msg });
 			}
 		}
 		await RespondAsync(s, 200, "OK", null, ct).ConfigureAwait(false);

@@ -1,5 +1,11 @@
 # Changelog
 
+## 3.25.0
+
+- Phone / webhook notification when a job ends: Settings > notification address (GUI) or `--notify URL` (CLI). Works with ntfy.sh topics or any web address that accepts a POST. Only a one-line summary is sent (outcome, file count, size, time), never file names. https:// is required (http:// only for this PC or private-network addresses); no password in the address.
+- `cfcopy retry [N]` and a "Retry newest" button in History: run a previous job again with its saved options. Files already copied are skipped, so only the failed ones are copied. Delete jobs are never repeated this way.
+- LocalSend history now also records when a received transfer finished and whether every file matched the sender's checksum.
+
 ## 3.24.0
 
 Security review (see SECURITY.md).

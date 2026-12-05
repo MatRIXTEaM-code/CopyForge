@@ -1131,6 +1131,20 @@ public sealed class MainForm : Form
 		{
 			using HistoryForm historyForm = new HistoryForm();
 			historyForm.ShowDialog(this);
+			if (historyForm.RetryOptions != null)
+			{
+				JobOptions retry = historyForm.RetryOptions;
+				retry.Sources = retry.Sources.Where((string x) => File.Exists(x) || Directory.Exists(x)).ToList();
+				retry.DryRun = false;
+				if (retry.Sources.Count == 0)
+				{
+					_log.Add("RETRY  -  none of that job's sources exist any more", Theme.Warn);
+				}
+				else
+				{
+					_ = RunPresetAsync(new Preset { Name = "retry", Options = retry });
+				}
+			}
 		};
 		_bQueue.Click += async delegate
 		{
@@ -1805,6 +1819,13 @@ public sealed class MainForm : Form
 						_log.Add("REPAIR DATA failed  -  " + pex.Message, Theme.Warn);
 					}
 				}
+			}
+			if (_cfg.NotifyUrl.Trim().Length > 0 && !opts.DryRun)
+			{
+				string nOutcome = jobResult.Cancelled ? "CANCELLED" : ((jobResult.FilesFailed > 0) ? "ERRORS" : "OK");
+				string nBody = Notifier.Summary(nOutcome, jobResult.FilesProcessed, jobResult.FilesFailed, jobResult.BytesTransferred, jobResult.Elapsed);
+				string nUrl = _cfg.NotifyUrl.Trim();
+				_log.Add(await Notifier.SendAsync(nUrl, "CopyForge " + nOutcome, nBody, nOutcome != "OK"), Theme.Dim);
 			}
 			if (_cfg.OnFinish.Trim().Length > 0 && !opts.DryRun)
 			{

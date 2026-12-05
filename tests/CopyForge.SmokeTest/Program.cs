@@ -516,6 +516,7 @@ internal static class Program
 			System.Collections.Generic.List<CopyForge.Engine.Net.LsHistoryEntry> lh = CopyForge.Engine.Net.LsHistory.Read(50);
 			Check("LocalSend history records a sent transfer", lh.Any((CopyForge.Engine.Net.LsHistoryEntry e) => e.Direction == "sent" && e.Ok));
 			Check("LocalSend history records a received transfer", lh.Any((CopyForge.Engine.Net.LsHistoryEntry e) => e.Direction == "received" && e.Ok));
+			Check("LocalSend history records the finished transfer with its checksum result", lh.Any((CopyForge.Engine.Net.LsHistoryEntry e) => e.Direction == "received" && e.Message.StartsWith("finished:")));
 		}
 		{
 			string hd = Path.Combine(Path.GetTempPath(), "cf_hash_" + Guid.NewGuid().ToString("N").Substring(0, 6));
@@ -539,6 +540,28 @@ internal static class Program
 			(System.Collections.Generic.List<string> rcs, System.Collections.Generic.List<string> _) = RoboCommand.Build(ro);
 			Check("robocopy view: sync becomes /MIR with quoting and filters", rcs.Count == 1 && rcs[0].Contains("/MIR") && rcs[0].Contains("\"C:\\Data Files\"") && rcs[0].Contains("/MT:4") && rcs[0].Contains("/XF *.tmp") && rcs[0].Contains("/XD cache"), string.Join(" | ", rcs));
 			try { Directory.Delete(hd, true); } catch { }
+		}
+		{
+			Check("notify: https accepted", Notifier.CheckUrl("https://ntfy.sh/topic") == null);
+			Check("notify: public http refused", Notifier.CheckUrl("http://example.com/x") != null);
+			Check("notify: LAN http accepted", Notifier.CheckUrl("http://192.168.1.5:8080/x") == null && Notifier.CheckUrl("http://127.0.0.1:1/x") == null);
+			Check("notify: password in address refused", Notifier.CheckUrl("https://user:pw@ntfy.sh/x") != null);
+			Check("notify: junk refused", Notifier.CheckUrl("ftp://x/y") != null && Notifier.CheckUrl("not a url") != null);
+			string sm = Notifier.Summary("OK", 3, 0, 5L * 1073741824L, TimeSpan.FromSeconds(125));
+			Check("notify: summary has counts, size and time, no paths", sm.Contains("3 file(s)") && sm.Contains("5 GB") && sm.Contains("2m 5s"), sm);
+			System.Net.HttpListener hl = new System.Net.HttpListener();
+			int hp = 40000 + new Random().Next(2000);
+			hl.Prefixes.Add($"http://127.0.0.1:{hp}/");
+			hl.Start();
+			System.Threading.Tasks.Task<System.Net.HttpListenerContext> ctxT = hl.GetContextAsync();
+			System.Threading.Tasks.Task<string> sendT = Notifier.SendAsync($"http://127.0.0.1:{hp}/t", "CopyForge OK", sm, false);
+			System.Net.HttpListenerContext ctx = ctxT.GetAwaiter().GetResult();
+			string got = new System.IO.StreamReader(ctx.Request.InputStream).ReadToEnd();
+			ctx.Response.StatusCode = 200;
+			ctx.Response.Close();
+			string res = sendT.GetAwaiter().GetResult();
+			hl.Stop();
+			Check("notify: posts the summary with a title", res == "Notification sent." && got == sm && ctx.Request.Headers["Title"] == "CopyForge OK", res + " / " + got);
 		}
 		Console.WriteLine();
 		Console.WriteLine((_fail == 0) ? $"ALL PASSED ({_pass} checks)" : $"FAILED: {_fail} of {_pass + _fail} checks");
