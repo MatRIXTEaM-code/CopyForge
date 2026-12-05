@@ -1,5 +1,9 @@
 # Changelog
 
+## 3.25.1
+
+- Settings: the Check / Repair and LocalSend buttons were left behind when the bottom row moved down for the new notification field and overlapped it; they are back in line with Defaults / Audit / Close.
+
 ## 3.25.0
 
 - Phone / webhook notification when a job ends: Settings > notification address (GUI) or `--notify URL` (CLI). Works with ntfy.sh topics or any web address that accepts a POST. Only a one-line summary is sent (outcome, file count, size, time), never file names. https:// is required (http:// only for this PC or private-network addresses); no password in the address.

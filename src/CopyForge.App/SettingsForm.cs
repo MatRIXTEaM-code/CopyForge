@@ -277,8 +277,8 @@ internal sealed class SettingsForm : Form
 		_bReset.SetBounds(20, 554, 110, 34);
 		_bAudit.SetBounds(146, 554, 170, 34);
 		_bClose.SetBounds(930, 554, 130, 34);
-		_bRepair.SetBounds(332, 510, 220, 34);
-		_bLocalSend.SetBounds(560, 510, 150, 34);
+		_bRepair.SetBounds(332, 554, 220, 34);
+		_bLocalSend.SetBounds(560, 554, 150, 34);
 		_segMethod.SelectedIndex = Math.Clamp(cfg.MethodIndex, 0, 2);
 		_segVerify.SelectedIndex = Math.Clamp(cfg.VerifyAlgoIndex, 0, 3);
 		_chkClone.Checked = cfg.BlockClone;
