@@ -1,5 +1,9 @@
 # Changelog
 
+## 3.23.1
+
+- New application icon (assets/copyforge.ico) on CopyForge.exe, cfcopy.exe, the installer, the window, the tray and shortcuts.
+
 ## 3.23.0
 
 - New installer, CopyForgeSetup.exe: installs for the current user (no administrator prompt) into %LOCALAPPDATA%\Programs\CopyForge, with Start Menu and optional Desktop shortcuts, optional PATH entry so `cfcopy` works in any terminal, an Add/Remove Programs entry and Uninstall.exe. Warns if the .NET 10 Desktop Runtime is missing.

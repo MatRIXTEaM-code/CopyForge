@@ -384,6 +384,13 @@ internal sealed class SetupForm : Form
 		MaximizeBox = false;
 		StartPosition = FormStartPosition.CenterScreen;
 		Font = new Font("Segoe UI", 9.5f);
+		try
+		{
+			Icon = Icon.ExtractAssociatedIcon(Environment.ProcessPath ?? "");
+		}
+		catch
+		{
+		}
 		Label title = new Label { Text = "CopyForge " + Program.Version, Font = new Font("Segoe UI", 16f, FontStyle.Bold), AutoSize = true, Location = new Point(20, 14) };
 		Label sub = new Label { Text = "High-speed file copy, verify and LocalSend. Installs for your user only; no administrator needed.", AutoSize = false, Bounds = new Rectangle(22, 52, 520, 36) };
 		Label lbl = new Label { Text = "Install into:", AutoSize = true, Location = new Point(22, 98) };

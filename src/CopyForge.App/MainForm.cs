@@ -409,6 +409,13 @@ public sealed class MainForm : Form
 	public MainForm(string[] args)
 	{
 		Text = "CopyForge";
+		try
+		{
+			base.Icon = Icon.ExtractAssociatedIcon(Application.ExecutablePath);
+		}
+		catch
+		{
+		}
 		BackColor = Theme.Bg;
 		ForeColor = Theme.Text;
 		DoubleBuffered = true;
