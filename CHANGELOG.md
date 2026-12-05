@@ -1,5 +1,9 @@
 # Changelog
 
+## 3.25.2
+
+- Settings window: it is now taller and wider (1100 x 640). The form's 10 px padding meant the panel was shorter than the controls inside it, so the bottom row and the right edge were clipped.
+
 ## 3.25.1
 
 - Settings: the Check / Repair and LocalSend buttons were left behind when the bottom row moved down for the new notification field and overlapped it; they are back in line with Defaults / Audit / Close.
