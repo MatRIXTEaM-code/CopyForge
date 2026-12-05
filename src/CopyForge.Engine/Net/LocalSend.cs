@@ -79,6 +79,9 @@ public sealed class LocalSendReceiver
 	/// <summary>When true, https://this-pc:53317/ serves a small upload page so any browser can send files (still needs your accept/PIN).</summary>
 	public bool WebPage { get; set; }
 
+	/// <summary>Tag received files with the Windows "downloaded from the internet" mark, so SmartScreen / Office Protected View check them before they run. On by default.</summary>
+	public bool MarkOfTheWeb { get; set; } = true;
+
 	private int _active;
 
 	public static LsConflict ParseConflict(string? s)
@@ -102,6 +105,8 @@ public sealed class LocalSendReceiver
 	private Session? _session;
 
 	private readonly ConcurrentDictionary<string, int> _badPins = new ConcurrentDictionary<string, int>();
+
+	private readonly ConcurrentDictionary<string, DateTime> _badPinAt = new ConcurrentDictionary<string, DateTime>();
 
 	private TcpListener? _listener;
 
@@ -712,12 +717,33 @@ public sealed class LocalSendReceiver
 		return Wire.SafeRel(string.Join('/', parts));
 	}
 
+	/// <summary>Writes the Zone.Identifier stream (ZoneId=3) that browsers add to downloads. Best effort; does nothing off NTFS or off Windows.</summary>
+	internal static void TagInternet(string file)
+	{
+		if (!OperatingSystem.IsWindows())
+		{
+			return;
+		}
+		try
+		{
+			File.WriteAllText(file + ":Zone.Identifier", "[ZoneTransfer]\r\nZoneId=3\r\n");
+		}
+		catch
+		{
+		}
+	}
+
 	private (int, string, string?) Prepare(Req r, IPAddress ip, byte[] body)
 	{
 		string ipKey = ip.ToString();
 		if (_pin.Length > 0)
 		{
 			r.Query.TryGetValue("pin", out string? given);
+			if (_badPinAt.TryGetValue(ipKey, out DateTime lastBad) && DateTime.UtcNow - lastBad > TimeSpan.FromMinutes(10))
+			{
+				_badPins.TryRemove(ipKey, out _);
+				_badPinAt.TryRemove(ipKey, out _);
+			}
 			if (_badPins.GetValueOrDefault(ipKey) >= 5)
 			{
 				return (429, "Too Many Requests", null);
@@ -727,6 +753,7 @@ public sealed class LocalSendReceiver
 			if (!CryptographicOperations.FixedTimeEquals(a, b))
 			{
 				_badPins.AddOrUpdate(ipKey, 1, (_, v) => v + 1);
+				_badPinAt[ipKey] = DateTime.UtcNow;
 				return (401, "Unauthorized", null);
 			}
 		}
@@ -942,6 +969,10 @@ public sealed class LocalSendReceiver
 			}
 		}
 		File.Move(part, it.Final, overwrite: it.Overwrite);
+		if (MarkOfTheWeb)
+		{
+			TagInternet(it.Final);
+		}
 		if (HashLog && gotHex.Length > 0)
 		{
 			try

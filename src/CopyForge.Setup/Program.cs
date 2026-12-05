@@ -93,6 +93,11 @@ internal static class Installer
 		}
 		using Stream res = Assembly.GetExecutingAssembly().GetManifestResourceStream("payload.zip") ?? throw new InvalidOperationException("This setup has no files inside it.");
 		say("Creating " + dir);
+		if (Directory.Exists(dir) && !File.Exists(Path.Combine(dir, "CopyForge.exe")) && Directory.EnumerateFileSystemEntries(dir).Any())
+		{
+			dir = Path.Combine(dir, "CopyForge");
+			say("That folder already has other files; using " + dir);
+		}
 		Directory.CreateDirectory(dir);
 		string full = dir.TrimEnd('\\') + "\\";
 		using (ZipArchive zip = new ZipArchive(res, ZipArchiveMode.Read))
@@ -318,13 +323,10 @@ internal static class Uninstaller
 			{
 			}
 		}
-		// Delete everything except this running Uninstall.exe now; a short helper removes the rest after we exit.
-		foreach (string f in Directory.GetFiles(dir))
+		// Remove only the files CopyForge installed (never "everything in the folder"), except this running Uninstall.exe.
+		foreach (string name in new[] { "CopyForge.exe", "cfcopy.exe" })
 		{
-			if (!f.Equals(Environment.ProcessPath, StringComparison.OrdinalIgnoreCase))
-			{
-				TryDelete(f);
-			}
+			TryDelete(Path.Combine(dir, name));
 		}
 		try
 		{

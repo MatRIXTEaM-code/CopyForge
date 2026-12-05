@@ -1,5 +1,12 @@
 # Changelog
 
+## 3.24.0
+
+Security review (see SECURITY.md).
+- LocalSend: received files now carry the Windows "downloaded from the internet" mark (SmartScreen / Office Protected View check them). `cfcopy localsend --no-motw` turns it off.
+- LocalSend: the wrong-PIN lock on an address now expires after 10 minutes instead of lasting until restart.
+- Uninstaller: removes only CopyForge's own files (it used to delete every file in the install folder, which would hurt if you had installed into a folder with other files). Setup now uses a CopyForge subfolder if you pick a non-empty folder.
+
 ## 3.23.1
 
 - New application icon (assets/copyforge.ico) on CopyForge.exe, cfcopy.exe, the installer, the window, the tray and shortcuts.
