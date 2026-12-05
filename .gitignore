@@ -1,2 +1,17 @@
 bin/
 obj/
+
+
+# Secrets and signing material: never commit these
+.env
+.env.*
+*.pfx
+*.p12
+*.snk
+*.pem
+*.key
+*.keystore
+*.jks
+id_rsa*
+secrets.*
+*.bak

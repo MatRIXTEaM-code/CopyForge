@@ -1,0 +1,12 @@
+# Weekly checks for newer GitHub Actions and NuGet packages. Dependabot opens a pull request;
+# nothing changes until it is merged.
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+  - package-ecosystem: nuget
+    directory: /
+    schedule:
+      interval: weekly
