@@ -8,8 +8,8 @@ jobs:
   release:
     runs-on: windows-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-dotnet@v4
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+      - uses: actions/setup-dotnet@26b0ec14cb23fa6904739307f278c14f94c95bf1 # v5.4.0
         with:
           dotnet-version: 10.0.x
       - name: Test
@@ -27,7 +27,7 @@ jobs:
           Get-FileHash CopyForge.exe,cfcopy.exe,CopyForgeSetup.exe -Algorithm SHA256 | ForEach-Object { "$($_.Hash.ToLower())  $(Split-Path $_.Path -Leaf)" } | Out-File SHA256SUMS.txt -Encoding ascii
           $sums = Get-Content SHA256SUMS.txt -Raw
           "## SHA-256 checksums`n`n``````n$sums``````n`nCheck a download with: ``Get-FileHash CopyForge.exe -Algorithm SHA256``" | Out-File notes.md -Encoding utf8
-      - uses: softprops/action-gh-release@v2
+      - uses: softprops/action-gh-release@efb35369e0ad2afab669f228072c1b0d510eae64 # v3.0.3
         with:
           files: |
             out/CopyForge.exe
