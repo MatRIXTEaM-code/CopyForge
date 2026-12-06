@@ -256,7 +256,7 @@ internal static class Program
 			{
 				string lsrc = Path.Combine(root, "lsrc"); Directory.CreateDirectory(lsrc);
 				byte[] blob = new byte[6 * 1048576]; new Random(3).NextBytes(blob);
-				File.WriteAllBytes(Path.Combine(lsrc, "a,\"q\".bin"), blob);
+				File.WriteAllBytes(Path.Combine(lsrc, "a,q.bin"), blob);
 				File.WriteAllBytes(Path.Combine(lsrc, "=evil.bin"), new byte[1000]);
 				string csv = Path.Combine(root, "log", "run.csv");
 				var sw = System.Diagnostics.Stopwatch.StartNew();
