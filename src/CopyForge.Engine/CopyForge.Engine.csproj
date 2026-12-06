@@ -6,6 +6,6 @@
     <InternalsVisibleTo Include="CopyForge.SmokeTest" />
   </ItemGroup>
   <ItemGroup>
-    <PackageReference Include="System.IO.Hashing" Version="10.0.0" />
+    <PackageReference Include="System.IO.Hashing" Version="11.0.0" />
   </ItemGroup>
 </Project>
