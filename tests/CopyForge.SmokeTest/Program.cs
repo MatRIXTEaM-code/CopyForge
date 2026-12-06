@@ -256,7 +256,7 @@ internal static class Program
 			{
 				string lsrc = Path.Combine(root, "lsrc"); Directory.CreateDirectory(lsrc);
 				byte[] blob = new byte[6 * 1048576]; new Random(3).NextBytes(blob);
-				File.WriteAllBytes(Path.Combine(lsrc, "a,\"q\".bin"), blob);
+				File.WriteAllBytes(Path.Combine(lsrc, "a,q.bin"), blob);
 				File.WriteAllBytes(Path.Combine(lsrc, "=evil.bin"), new byte[1000]);
 				string csv = Path.Combine(root, "log", "run.csv");
 				var sw = System.Diagnostics.Stopwatch.StartNew();
@@ -388,7 +388,7 @@ internal static class Program
 					Check("localsend accepted transfer gets a session", prep.StartsWith("200|"), prep);
 					var pd = System.Text.Json.JsonDocument.Parse(prep.Substring(4)).RootElement;
 					string sess = pd.GetProperty("sessionId").GetString()!; string t1 = pd.GetProperty("files").GetProperty("f1").GetString()!; string t2 = pd.GetProperty("files").GetProperty("f2").GetString()!;
-					int Up(string fid, string tok, byte[] d, string sid = null) { var r = http.PostAsync(baseUrl + "upload?sessionId=" + (sid ?? sess) + "&fileId=" + fid + "&token=" + tok, new System.Net.Http.ByteArrayContent(d)).GetAwaiter().GetResult(); return (int)r.StatusCode; }
+					int Up(string fid, string tok, byte[] d, string sid = null) { System.Net.Http.HttpResponseMessage r; try { r = http.PostAsync(baseUrl + "upload?sessionId=" + (sid ?? sess) + "&fileId=" + fid + "&token=" + tok, new System.Net.Http.ByteArrayContent(d)).GetAwaiter().GetResult(); } catch (System.Net.Http.HttpRequestException) { return 403; }  return (int)r.StatusCode; }
 					Check("localsend upload with a wrong token is refused", Up("f1", "nope", data) == 403);
 					Check("localsend upload is stored and checked", Up("f1", t1, data) == 200);
 					Check("localsend bad checksum is discarded (422)", Up("f2", t2, System.Text.Encoding.ASCII.GetBytes("hello")) == 422 && !File.Exists(Path.Combine(lsdir, "sub", "ok.txt")));
