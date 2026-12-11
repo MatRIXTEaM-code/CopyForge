@@ -1,5 +1,9 @@
 # Changelog
 
+## 3.26.1
+
+- Diagnostics window: closing it while the report was still being built caused an "ObjectDisposedException" entry in the crash log. The late result is now dropped quietly.
+
 ## 3.26.0
 
 - **Online-only cloud files.** Before a copy starts, CopyForge now looks for OneDrive / SharePoint placeholder files (the data is not on this PC; copying them makes Windows download each one). The GUI asks whether to leave them out; the CLI prints a note and has `--skip-cloud` (leave out) and `--no-cloud-check`. `cfcopy cloudscan PATH...` just counts them.

@@ -158,12 +158,20 @@ internal sealed class DiagnosticsForm : Form
 		{
 			DiagnosticsInput input = _capture();
 			DiagnosticsResult diagnosticsResult = await Task.Run(() => DiagnosticsReport.Build(input));
+			if (base.IsDisposed || _rtb.IsDisposed)
+			{
+				// the window was closed while the report was being built
+				return;
+			}
 			_report = diagnosticsResult.Text;
 			Render(diagnosticsResult.Text);
 			_stat.Color = ((diagnosticsResult.Fails > 0) ? Theme.Bad : ((diagnosticsResult.Warns > 0) ? Theme.Warn : Theme.Ok));
 			_stat.Text = ((diagnosticsResult.Fails > 0) ? $"{diagnosticsResult.Fails} FAIL, {diagnosticsResult.Warns} WARN - ATTENTION NEEDED" : ((diagnosticsResult.Warns > 0) ? $"{diagnosticsResult.Warns} WARNING(S)" : "ALL CHECKS PASSED"));
 		}
-		catch (Exception ex)
+		catch (ObjectDisposedException)
+		{
+		}
+		catch (Exception ex) when (!base.IsDisposed)
 		{
 			_stat.Color = Theme.Bad;
 			_stat.Text = "REPORT FAILED: " + ex.Message;
@@ -171,9 +179,12 @@ internal sealed class DiagnosticsForm : Form
 		}
 		finally
 		{
-			_bRefresh.Enabled = true;
 			_busy = false;
-			_stat.Invalidate();
+			if (!base.IsDisposed)
+			{
+				_bRefresh.Enabled = true;
+				_stat.Invalidate();
+			}
 		}
 	}
 

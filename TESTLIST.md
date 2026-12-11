@@ -1,11 +1,11 @@
-# CopyForge 3.26.0 test list
+# CopyForge 3.26.1 test list
 
 Tick each as you go. "Expect" says what a pass looks like. Tests marked (new) are new since 3.22.
 
 ## A. Install and uninstall (new in 3.23-3.24)
 1. Run `CopyForgeSetup.exe` (accept SmartScreen: More info > Run anyway). Expect: wizard, default folder `%LOCALAPPDATA%\Programs\CopyForge`, no admin prompt.
 2. Install with all boxes ticked. Expect: app starts; icon is the blue tile with orange arrow in window, taskbar, tray; Start Menu and Desktop shortcuts exist.
-3. Settings > Apps > Installed apps. Expect: CopyForge 3.26.0 listed.
+3. Settings > Apps > Installed apps. Expect: CopyForge 3.26.1 listed.
 4. New terminal: `cfcopy --help`. Expect: usage text, from any folder.
 5. Run the setup again while CopyForge is open. Expect: message to close it; after closing, upgrade works.
 6. Pick a folder that already holds other files (e.g. a Documents folder) as install folder. Expect: it installs into a `CopyForge` subfolder inside it; your other files are untouched.
@@ -44,9 +44,9 @@ Tick each as you go. "Expect" says what a pass looks like. Tests marked (new) ar
 29. Run `powershell -ExecutionPolicy Bypass -File "C:\dev\CopyForge-v3.22.0-net10\selftest.ps1"` again. Expect: all passed.
 
 ## G. Repo
-30. GitHub > Actions: the `release` workflow only runs on a tag. Create release tag `v3.26.0` in the GitHub UI. Expect: green run; release has CopyForge.exe, cfcopy.exe, CopyForgeSetup.exe and SHA256SUMS.txt.
+30. GitHub > Actions: the `release` workflow only runs on a tag. Create release tag `v3.26.1` in the GitHub UI. Expect: green run; release has CopyForge.exe, cfcopy.exe, CopyForgeSetup.exe and SHA256SUMS.txt.
 
-## H. New in 3.26.0
+## H. New in 3.26.1
 31. Folder with OneDrive files set to "Free up space" (blue cloud). Copy it in the GUI. Expect: a window "ONLINE-ONLY CLOUD FILES" with a count and size. LEAVE THEM OUT: those files are not copied and the skipped count rises. Run again and choose COPY: Windows downloads them. (Not testable on the build machine: needs real OneDrive placeholders.)
 32. `cfcopy cloudscan "C:\Users\<you>\OneDrive"`. Expect: "N of M file(s) are online-only..." and exit code 1 when N > 0.
 33. `cfcopy copy SRC --to DST --skip-cloud`. Expect: the log says online-only files are left out and how many.
@@ -57,3 +57,4 @@ Tick each as you go. "Expect" says what a pass looks like. Tests marked (new) ar
 38. `cfcopy smbmap Z: \\<server>\<share>` (a Windows 11 / Server 2022+ share). Expect: the mapping is listed. Copy a big text/VM-type file to Z: and compare the time with the plain share. Then `net use Z: /delete`.
 39. Tray > "Test a USB stick / card for fake capacity...". Pick a small old stick first. Expect: progress in the log, then PASSED or a failure summary; the test files are removed.
 40. Settings window: all new rows are visible and the bottom row is not clipped. History window: the Report button fits.
+41. Open Diagnostics (Ctrl+D) and close it straight away, three times. Open it again and look at the report. Expect: no "unhandled error" at the bottom of the report.
