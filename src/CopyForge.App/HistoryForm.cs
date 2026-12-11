@@ -64,6 +64,11 @@ internal sealed class HistoryForm : Form
 		Text = "Save as preset"
 	};
 
+	private readonly HudButton _bReport = new HudButton
+	{
+		Text = "Report (HTML)"
+	};
+
 	private bool _rechecking;
 
 	private readonly HudButton _bRetry = new HudButton
@@ -105,14 +110,14 @@ internal sealed class HistoryForm : Form
 		BackColor = Theme.Bg;
 		base.Padding = new Padding(10);
 		base.StartPosition = FormStartPosition.CenterParent;
-		base.ClientSize = new Size(1500, 700);
+		base.ClientSize = new Size(1660, 700);
 		MinimumSize = SizeFromClientSize(new Size(760, 440));
 		base.KeyPreview = true;
 		NativeUi.DarkTitleBar(this);
 		NativeUi.DarkScroll(_rtb);
 		_panel.Dock = DockStyle.Fill;
 		base.Controls.Add(_panel);
-		_panel.Controls.AddRange(_search, _rtb, _bRefresh, _bCopy, _bRecheck, _bRobo, _bHash, _bPreset, _bRetry, _bClear, _bClose, _stat);
+		_panel.Controls.AddRange(_search, _rtb, _bRefresh, _bCopy, _bRecheck, _bRobo, _bHash, _bPreset, _bRetry, _bReport, _bClear, _bClose, _stat);
 		_panel.Resize += delegate
 		{
 			DoLayout();
@@ -224,6 +229,28 @@ internal sealed class HistoryForm : Form
 			catch (Exception ex)
 			{
 				SetStat("COPY FAILED: " + ex.Message, Theme.Bad);
+			}
+		};
+		_bReport.Click += delegate
+		{
+			HistoryEntry e = JobHistory.Read(1, _search.Text).FirstOrDefault();
+			if (e == null)
+			{
+				SetStat("NO JOB TO REPORT ON", Theme.Warn);
+				return;
+			}
+			try
+			{
+				string dir = System.IO.Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments), "CopyForge reports");
+				System.IO.Directory.CreateDirectory(dir);
+				string file = System.IO.Path.Combine(dir, "CopyForge-report-" + e.Started.ToString("yyyyMMdd-HHmmss") + ".html");
+				HtmlReport.Write(file, e, includeFiles: true);
+				System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(file) { UseShellExecute = true });
+				SetStat("REPORT SAVED IN DOCUMENTS\\CopyForge reports", Theme.Ok);
+			}
+			catch (Exception ex)
+			{
+				SetStat("REPORT FAILED: " + ex.Message, Theme.Bad);
 			}
 		};
 		_bRetry.Click += delegate
@@ -353,8 +380,9 @@ internal sealed class HistoryForm : Form
 			_bHash.SetBounds(732, y, 150, 36);
 			_bPreset.SetBounds(890, y, 140, 36);
 			_bRetry.SetBounds(1038, y, 140, 36);
+			_bReport.SetBounds(1186, y, 140, 36);
 			_bClose.SetBounds(width - 12 - 120, y, 120, 36);
-			_stat.SetBounds(1186, y, Math.Max(10, width - 1186 - 144), 36);
+			_stat.SetBounds(1334, y, Math.Max(10, width - 1334 - 144), 36);
 		}
 	}
 

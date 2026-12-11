@@ -777,6 +777,16 @@ public sealed class CopyJob
 			plan.Files.Add(new FileItem(f.FullName, "", f.Length, f.LastWriteTimeUtc, SkipCopy: false));
 			return;
 		}
+		if (_o.CloudFiles == CloudMode.Skip && CloudFiles.IsOnlineOnly(f.Attributes))
+		{
+			plan.Expected.Add(dst);
+			_skipped++;
+			if (Interlocked.Increment(ref _cloudSkipped) == 1)
+			{
+				Info("Online-only cloud files are left out (not on this PC): " + f.FullName);
+			}
+			return;
+		}
 		bool flag = NeedsSplit(f.Length);
 		if (flag)
 		{
@@ -885,6 +895,8 @@ public sealed class CopyJob
 			throw new IOException("could not keep the old version (" + ex.Message + ")");
 		}
 	}
+
+	private long _cloudSkipped;
 
 	private long _skipVerified;
 
@@ -1061,6 +1073,49 @@ public sealed class CopyJob
 			{
 				Report("Manifest: " + ex3.Message);
 			}
+		}
+		if (_o.AscMhl && _o.Mode != JobMode.Delete && !_o.DryRun && !string.IsNullOrEmpty(_o.Destination) && Directory.Exists(_o.Destination))
+		{
+			_phase = "Writing ASC MHL seal";
+			if (Interlocked.Read(ref _failed) > 0)
+			{
+				Report("ASC MHL: not written because some files failed.");
+			}
+			else
+			{
+				try
+				{
+					string ver = typeof(AscMhl).Assembly.GetName().Version?.ToString(3) ?? "1";
+					MhlResult mr = await Task.Run(() => AscMhl.Write(_o.Destination, ver, delegate(string m)
+					{
+						Info(m);
+					}, ct), ct).ConfigureAwait(continueOnCapturedContext: false);
+					if (!mr.Ok)
+					{
+						Report("ASC MHL: " + mr.Message);
+					}
+				}
+				catch (OperationCanceledException)
+				{
+					throw;
+				}
+				catch (Exception ex4)
+				{
+					Report("ASC MHL: " + ex4.Message);
+				}
+			}
+		}
+		if (_versionsRoot != null && (_o.VersionKeepDays > 0 || _o.VersionKeepCount > 0) && !_o.DryRun)
+		{
+			_phase = "Cleaning old versions";
+			VersionPrune.Run(_versionsRoot, _o.VersionKeepDays, _o.VersionKeepCount, _versionStamp, delegate(string m)
+			{
+				Info(m);
+			});
+		}
+		if (_cloudSkipped > 1)
+		{
+			Info($"{_cloudSkipped:N0} online-only cloud files were left out in total.");
 		}
 		if (_o.Mode == JobMode.Move)
 		{

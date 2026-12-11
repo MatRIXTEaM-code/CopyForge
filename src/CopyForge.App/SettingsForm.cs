@@ -107,6 +107,34 @@ internal sealed class SettingsForm : Form
 		Text = "Keep old copies of replaced / sync-deleted files (.cf_versions folder)"
 	};
 
+	private readonly HudCheck _chkMhl = new HudCheck
+	{
+		Text = "Write an ASC MHL seal (ascmhl folder) into the destination after a clean copy"
+	};
+
+	private readonly HudCheck _chkHotkey = new HudCheck
+	{
+		Text = "Hotkey Ctrl+Alt+Shift+V: paste Explorer-copied files into the open folder with CopyForge"
+	};
+
+	private readonly HudStepper _stVerDays = new HudStepper
+	{
+		Label = "Remove old copies after (0 = never)",
+		Min = 0L,
+		Max = 3650L,
+		Step = 1L,
+		Suffix = " days"
+	};
+
+	private readonly HudStepper _stVerKeep = new HudStepper
+	{
+		Label = "Keep newest old-copy sets (0 = all)",
+		Min = 0L,
+		Max = 1000L,
+		Step = 1L,
+		Suffix = " sets"
+	};
+
 	private readonly HudStepper _stResume = new HudStepper
 	{
 		Label = "Resume big files from (0 = off)",
@@ -234,7 +262,7 @@ internal sealed class SettingsForm : Form
 		BackColor = Theme.Bg;
 		base.Padding = new Padding(10);
 		base.StartPosition = FormStartPosition.CenterParent;
-		base.ClientSize = new Size(1100, 640);
+		base.ClientSize = new Size(1100, 720);
 		base.FormBorderStyle = FormBorderStyle.FixedDialog;
 		base.MaximizeBox = (base.MinimizeBox = false);
 		base.ShowInTaskbar = false;
@@ -242,7 +270,7 @@ internal sealed class SettingsForm : Form
 		NativeUi.DarkTitleBar(this);
 		_panel.Dock = DockStyle.Fill;
 		base.Controls.Add(_panel);
-		_panel.Controls.AddRange(_lblMethod, _segMethod, _lblVerify, _segVerify, _chkClone, _chkEject, _chkDirect, _stLimit, _chkSkipVerify, _chkLog, _chkShutdown, _chkVersions, _stResume, _stParity, _bRepair, _bLocalSend, _chkPlug, _chkTop, _lblHook, _fHook, _fErrHook, _fNotify, _stChunks, _stRetries, _stWait, _chkManifest, _chkSign, _chkDelta, _chkAuto, _chkVss, _chkShell, _lblInfo, _bReset, _bAudit, _bClose);
+		_panel.Controls.AddRange(_lblMethod, _segMethod, _lblVerify, _segVerify, _chkClone, _chkEject, _chkDirect, _stLimit, _chkSkipVerify, _chkLog, _chkShutdown, _chkVersions, _chkMhl, _chkHotkey, _stVerDays, _stVerKeep, _stResume, _stParity, _bRepair, _bLocalSend, _chkPlug, _chkTop, _lblHook, _fHook, _fErrHook, _fNotify, _stChunks, _stRetries, _stWait, _chkManifest, _chkSign, _chkDelta, _chkAuto, _chkVss, _chkShell, _lblInfo, _bReset, _bAudit, _bClose);
 		_lblMethod.SetBounds(20, 42, 300, 14);
 		_segMethod.SetBounds(20, 60, 500, 28);
 		_stChunks.SetBounds(20, 104, 300, 26);
@@ -274,11 +302,15 @@ internal sealed class SettingsForm : Form
 		_chkPlug.SetBounds(560, 428, 500, 22);
 		_lblInfo.SetBounds(20, 456, 1040, 46);
 		_lblInfo.Text = "AUTO uses Windows' own copy (instant on ReFS / offload-capable storage) when source and destination are on the same drive, and the CopyForge pipeline otherwise. Block cloning is tried first on same-volume ReFS copies. Workers per big file: AUTO only splits very large files between fast SSDs. Settings file: " + AppSettings.FilePath;
-		_bReset.SetBounds(20, 554, 110, 34);
-		_bAudit.SetBounds(146, 554, 170, 34);
-		_bClose.SetBounds(930, 554, 130, 34);
-		_bRepair.SetBounds(332, 554, 220, 34);
-		_bLocalSend.SetBounds(560, 554, 150, 34);
+		_chkMhl.SetBounds(20, 534, 520, 22);
+		_chkHotkey.SetBounds(20, 560, 520, 22);
+		_stVerDays.SetBounds(560, 534, 340, 26);
+		_stVerKeep.SetBounds(560, 566, 340, 26);
+		_bReset.SetBounds(20, 634, 110, 34);
+		_bAudit.SetBounds(146, 634, 170, 34);
+		_bClose.SetBounds(930, 634, 130, 34);
+		_bRepair.SetBounds(332, 634, 220, 34);
+		_bLocalSend.SetBounds(560, 634, 150, 34);
 		_segMethod.SelectedIndex = Math.Clamp(cfg.MethodIndex, 0, 2);
 		_segVerify.SelectedIndex = Math.Clamp(cfg.VerifyAlgoIndex, 0, 3);
 		_chkClone.Checked = cfg.BlockClone;
@@ -293,6 +325,10 @@ internal sealed class SettingsForm : Form
 		_chkShutdown.Checked = cfg.ShutdownAfter;
 		_chkShell.Checked = ShellMenu.IsInstalled();
 		_chkVersions.Checked = cfg.KeepVersions;
+		_chkMhl.Checked = cfg.AscMhl;
+		_chkHotkey.Checked = cfg.PasteHotkey;
+		_stVerDays.Value = cfg.VersionKeepDays;
+		_stVerKeep.Value = cfg.VersionKeepCount;
 		_stResume.Value = cfg.ResumeMB;
 		_stParity.Value = cfg.ParityPct;
 		_chkPlug.Checked = cfg.CheckOnPlug;
@@ -414,6 +450,10 @@ internal sealed class SettingsForm : Form
 			_cfg.ShutdownAfter = false;
 			_chkShutdown.Checked = false;
 			_chkVersions.Checked = false;
+			_chkMhl.Checked = false;
+			_chkHotkey.Checked = false;
+			_stVerDays.Value = 0L;
+			_stVerKeep.Value = 0L;
 			_stResume.Value = 256L;
 			_stParity.Value = 0L;
 			_chkPlug.Checked = false;
@@ -479,6 +519,34 @@ internal sealed class SettingsForm : Form
 			if (!_loading)
 			{
 				_cfg.WriteLog = _chkLog.Checked;
+			}
+		};
+		_chkMhl.CheckedChanged += delegate
+		{
+			if (!_loading)
+			{
+				_cfg.AscMhl = _chkMhl.Checked;
+			}
+		};
+		_chkHotkey.CheckedChanged += delegate
+		{
+			if (!_loading)
+			{
+				_cfg.PasteHotkey = _chkHotkey.Checked;
+			}
+		};
+		_stVerDays.ValueChanged += delegate
+		{
+			if (!_loading)
+			{
+				_cfg.VersionKeepDays = (int)_stVerDays.Value;
+			}
+		};
+		_stVerKeep.ValueChanged += delegate
+		{
+			if (!_loading)
+			{
+				_cfg.VersionKeepCount = (int)_stVerKeep.Value;
 			}
 		};
 		_chkVersions.CheckedChanged += delegate

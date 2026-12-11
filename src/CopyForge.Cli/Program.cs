@@ -17,7 +17,7 @@ namespace CopyForge.Cli;
 
 internal static class Program
 {
-	private const string Usage = "\ncfcopy - CopyForge command line\n\n  cfcopy copy   SOURCE [SOURCE...] --to DEST [options]\n  cfcopy move   SOURCE [SOURCE...] --to DEST [options]\n  cfcopy sync   SOURCE_FOLDER      --to DEST [options]   (mirror: deletes extra files in DEST; needs --yes)\n  cfcopy delete SOURCE [SOURCE...] [options]             (needs --yes)\n  cfcopy watch  SOURCE [SOURCE...] --to DEST [options]   (keep DEST in step until Ctrl+C; re-syncs when the stick/share returns)\n  cfcopy receive FOLDER [--listen ADDR] [--port 9333] [--psk-file F]   (accept files from another PC into FOLDER; prints the fingerprint)\n  cfcopy send   SOURCE [SOURCE...] --to HOST[:PORT] --fingerprint HEX [--psk-file F]   (push files to a receiving PC)\n  cfcopy audit  FOLDER [--pin KEYID] [--extra]           (re-hash every file against cfmanifest.json; exit 1 if anything differs)\n  cfcopy compare SOURCE_FOLDER --to DEST                 (list what differs; changes nothing; exit 1 if they differ)\n  cfcopy run    JOBFILE                                  (run the commands in a text file one after another; # = comment)\n  cfcopy bench  [--from DIR] --to DIR [--size-mb 1024]   (speed test of the copy strategies on your drives)\n  cfcopy fakecheck FOLDER [--size-mb N]                  (fake-capacity drive test: fills the free space on the drive holding FOLDER with checkable data, reads it back, deletes it; N limits how many MB to test)\n  cfcopy wipe   PATH [PATH...] [--passes N] --yes         (overwrite with random data, then delete; not reliable on SSD/USB flash)\n  cfcopy schedule add NAME --daily HH:MM | --weekly MON HH:MM | --logon -- COMMAND...   (run a job from Windows Task Scheduler while you are logged on)\n  cfcopy schedule list | schedule remove NAME\n  cfcopy localsend FOLDER [--alias NAME] [--on-conflict rename|skip|overwrite] [--hash-log] [--web] [--no-motw] [--pin PIN [--auto-accept]]   (receive files from the LocalSend app on phones / PCs; asks before accepting unless --auto-accept)\n  cfcopy lsfind                                          (list LocalSend devices on the network)\n  cfcopy lssend SOURCE... --to DEVICE [--pin PIN]        (send files/folders to a LocalSend device; DEVICE = name from lsfind, or IP[:PORT])\n  cfcopy protect FOLDER [--redundancy 5]                 (write repair data (Reed-Solomon) for every file into FOLDER\\.cf_parity; 1-50 percent)\n  cfcopy repair  FOLDER [--check]                        (find damaged files and rebuild them from the repair data; --check only reports)\n  cfcopy hashmake FOLDER [--out FILE]                    (write a standard SHA-256 checksum file, sha256sum format; default FOLDER\\checksums.sha256)\n  cfcopy hashcheck FILE.sha256 [--to FOLDER]             (verify files against a checksum file; FOLDER defaults to the file's folder; exit 1 if anything is bad or missing)\n  cfcopy lshistory [N] [--search DEVICE]                 (recent LocalSend transfers, sent and received)\n  cfcopy recheck [N]                                     (compare the Nth most recent job, default 1, with its destination again; changes nothing; exit 1 if anything is missing or different)\n  cfcopy retry  [N]                                      (run the Nth most recent job again with its saved options; files already copied are skipped, so only the failed ones are copied)\n  cfcopy history [N] [--search TEXT] [--clear --yes]     (list the last N jobs, default 20; --clear erases the history)\n\nOptions\n  --verify                 re-read and compare every file (bypasses the Windows cache)\n  --verify-algo ALGO       xxh3 (default, fast) | xxh128 | sha256 | blake3 ; implies --verify\n  --no-clone               do not use ReFS block cloning for same-volume copies\n  --parity N               copy/move/sync: after a clean job, write N percent repair data for DEST (see 'protect')\n  --versions               keep the old copy of every replaced (or sync-deleted) file in DEST\\.cf_versions\\date_time\n  --show-robocopy          copy/move/sync: print the nearest robocopy command(s) and exit without copying\n  --out FILE               hashmake: where to write the checksum file\n  --on-error SCRIPT        like --on-finish but only when the job ended with errors (exit code 1) or was cancelled\n  --notify URL             when the job ends, POST a one-line summary (no file names) to this https:// address, e.g. https://ntfy.sh/your-secret-topic\n  --on-finish SCRIPT       run a .ps1 / .cmd / .bat / .exe when the job ends (exit code in CF_EXITCODE); not run on dry runs\n  --resume-mb N            interrupted files of N MB or more keep their .cfpart and resume next run (default 256)   --no-resume  turn that off\n  --verify-skipped         with --verify: also compare files skipped as identical byte for byte (copies again if they differ)\n  --limit-mb N             speed limit in MB per second (uses the CopyForge pipeline)\n  --log FILE               append a per-file CSV log (copied / skipped / FAILED)\n  --after ACTION           shutdown | sleep the PC when the job finishes without errors\n  --no-keep-awake          do not stop Windows sleeping while the job runs\n  --eject                  safely eject a removable destination when the job finishes without errors\n  --safe-names             USB sticks: keep the temp name + rename for every file (slower, no partial file under the real name)\n  --overwrite MODE         different (default) | newer | always | never\n  --include \"a;b\"          wildcard include list        --exclude \"a;b/\"   wildcard exclude list (trailing / = folders)\n  --min-mb N  --max-mb N   size limits                  --days N          only files modified in the last N days\n  --threads N              files in parallel (0 = auto)  --buffer MB       block size 1-64 (default 4)\n  --io MODE                auto (default) | buffered | direct\n  --method MODE            auto (default) | pipeline | native\n  --chunks N               workers per big file, 0 = auto\n  --retries N              extra attempts per file (default 3)\n  --wait SECONDS           how long to wait for an unplugged destination to return (default 120)\n  --acl                    copy NTFS permissions and alternate data streams\n  --split                  FAT32 destination: write files over 4 GB as .001/.002 parts\n  --no-flush               do not force data to disk before finishing each file\n  --no-dirtimes            do not copy folder timestamps\n  --recycle                delete: send to the Recycle Bin (Windows)\n  --usn                    EXPERIMENTAL (Windows, NTFS, run as administrator): copy only what the NTFS change journal says changed\n  --full-scan              with --usn: force a full folder walk this time\n  --autotune               adjust the number of parallel files live while copying (with --threads 0)\n  --delta                  big files that already exist in DEST: rewrite only the blocks that changed\n  --delta-min-mb N         delta applies to files at least N MB (default 32)\n  --dry-run                preview only: show what would be copied/deleted, change nothing\n  --vss                    read files that another program holds open from a Volume Shadow Copy (Windows, administrator)\n  --also DEST              copy to a second destination too, afterwards (repeatable; the source is read again from cache)\n  --manifest               write cfmanifest.json (SHA-256 of every file) into DEST after the job\n  --sign KEYFILE           sign the manifest with an ECDSA key (created if missing); implies --manifest\n  --pin KEYID              audit: require the manifest to be signed by this key id\n  --extra                  audit: also list files that are not in the manifest\n  --quiet-secs N           watch: wait N seconds after the last change before syncing (default 5)\n  --mirror                 watch: also delete from DEST what was deleted from SOURCE (needs --yes)\n  --listen ADDR            receive: address to listen on (default 127.0.0.1 = this PC only; use 0.0.0.0 for the LAN)\n  --port N                 receive: TCP port (default 9333)\n  --psk-file FILE          receive/send: the shared secret file (created by 'receive' if missing; copy it to the sender by hand)\n  --fingerprint HEX        send: the receiver's certificate fingerprint, as printed by 'receive'\n  --yes                    confirm destructive modes (sync, delete)\n  --quiet                  no progress output\n\nExit codes: 0 ok, 1 finished with errors, 2 bad usage, 3 cancelled (Ctrl+C)\n";
+	private const string Usage = "\ncfcopy - CopyForge command line\n\n  cfcopy copy   SOURCE [SOURCE...] --to DEST [options]\n  cfcopy move   SOURCE [SOURCE...] --to DEST [options]\n  cfcopy sync   SOURCE_FOLDER      --to DEST [options]   (mirror: deletes extra files in DEST; needs --yes)\n  cfcopy delete SOURCE [SOURCE...] [options]             (needs --yes)\n  cfcopy watch  SOURCE [SOURCE...] --to DEST [options]   (keep DEST in step until Ctrl+C; re-syncs when the stick/share returns)\n  cfcopy receive FOLDER [--listen ADDR] [--port 9333] [--psk-file F]   (accept files from another PC into FOLDER; prints the fingerprint)\n  cfcopy send   SOURCE [SOURCE...] --to HOST[:PORT] --fingerprint HEX [--psk-file F]   (push files to a receiving PC)\n  cfcopy audit  FOLDER [--pin KEYID] [--extra]           (re-hash every file against cfmanifest.json; exit 1 if anything differs)\n  cfcopy compare SOURCE_FOLDER --to DEST                 (list what differs; changes nothing; exit 1 if they differ)\n  cfcopy run    JOBFILE                                  (run the commands in a text file one after another; # = comment)\n  cfcopy bench  [--from DIR] --to DIR [--size-mb 1024]   (speed test of the copy strategies on your drives)\n  cfcopy fakecheck FOLDER [--size-mb N]                  (fake-capacity drive test: fills the free space on the drive holding FOLDER with checkable data, reads it back, deletes it; N limits how many MB to test)\n  cfcopy wipe   PATH [PATH...] [--passes N] --yes         (overwrite with random data, then delete; not reliable on SSD/USB flash)\n  cfcopy schedule add NAME --daily HH:MM | --weekly MON HH:MM | --logon -- COMMAND...   (run a job from Windows Task Scheduler while you are logged on)\n  cfcopy schedule list | schedule remove NAME\n  cfcopy localsend FOLDER [--alias NAME] [--on-conflict rename|skip|overwrite] [--hash-log] [--web] [--no-motw] [--pin PIN [--auto-accept]]   (receive files from the LocalSend app on phones / PCs; asks before accepting unless --auto-accept)\n  cfcopy lsfind                                          (list LocalSend devices on the network)\n  cfcopy lssend SOURCE... --to DEVICE [--pin PIN]        (send files/folders to a LocalSend device; DEVICE = name from lsfind, or IP[:PORT])\n  cfcopy protect FOLDER [--redundancy 5]                 (write repair data (Reed-Solomon) for every file into FOLDER\\.cf_parity; 1-50 percent)\n  cfcopy repair  FOLDER [--check]                        (find damaged files and rebuild them from the repair data; --check only reports)\n  cfcopy hashmake FOLDER [--out FILE]                    (write a standard SHA-256 checksum file, sha256sum format; default FOLDER\\checksums.sha256)\n  cfcopy hashcheck FILE.sha256 [--to FOLDER]             (verify files against a checksum file; FOLDER defaults to the file's folder; exit 1 if anything is bad or missing)\n  cfcopy lshistory [N] [--search DEVICE]                 (recent LocalSend transfers, sent and received)\n  cfcopy recheck [N]                                     (compare the Nth most recent job, default 1, with its destination again; changes nothing; exit 1 if anything is missing or different)\n  cfcopy retry  [N]                                      (run the Nth most recent job again with its saved options; files already copied are skipped, so only the failed ones are copied)\n  cfcopy report [N] [--out FILE]                         (write a one-page HTML report of the Nth most recent job; prints to PDF from any browser)\n  cfcopy mhl FOLDER                                      (write an ASC MHL seal (ascmhl folder, xxh128) for FOLDER; refuses if files sealed earlier have changed)\n  cfcopy cloudscan PATH...                               (count OneDrive/SharePoint online-only placeholder files; exit 1 if any)\n  cfcopy smbmap Z: \\\\server\\share             (map a share with SMB compression on, Windows 11 / Server 2022+)\n  cfcopy history [N] [--search TEXT] [--clear --yes]     (list the last N jobs, default 20; --clear erases the history)\n\nOptions\n  --verify                 re-read and compare every file (bypasses the Windows cache)\n  --verify-algo ALGO       xxh3 (default, fast) | xxh128 | sha256 | blake3 ; implies --verify\n  --no-clone               do not use ReFS block cloning for same-volume copies\n  --parity N               copy/move/sync: after a clean job, write N percent repair data for DEST (see 'protect')\n  --versions-days N        with --versions: delete version folders older than N days (implies --versions)\n  --versions-keep N        with --versions: keep only the newest N version folders (implies --versions)\n  --skip-cloud             leave out OneDrive/SharePoint online-only files (the data is not on this PC; copying them downloads them)\n  --no-cloud-check         do not scan for online-only files before the job\n  --mhl                    after a clean job, write an ASC MHL seal (ascmhl folder, xxh128) into DEST\n  --smb-compress           add /COMPRESS to the --show-robocopy command (SMB compression)\n  --report FILE            write a one-page HTML report of this job\n  --versions               keep the old copy of every replaced (or sync-deleted) file in DEST\\.cf_versions\\date_time\n  --show-robocopy          copy/move/sync: print the nearest robocopy command(s) and exit without copying\n  --out FILE               hashmake: where to write the checksum file\n  --on-error SCRIPT        like --on-finish but only when the job ended with errors (exit code 1) or was cancelled\n  --notify URL             when the job ends, POST a one-line summary (no file names) to this https:// address, e.g. https://ntfy.sh/your-secret-topic\n  --on-finish SCRIPT       run a .ps1 / .cmd / .bat / .exe when the job ends (exit code in CF_EXITCODE); not run on dry runs\n  --resume-mb N            interrupted files of N MB or more keep their .cfpart and resume next run (default 256)   --no-resume  turn that off\n  --verify-skipped         with --verify: also compare files skipped as identical byte for byte (copies again if they differ)\n  --limit-mb N             speed limit in MB per second (uses the CopyForge pipeline)\n  --log FILE               append a per-file CSV log (copied / skipped / FAILED)\n  --after ACTION           shutdown | sleep the PC when the job finishes without errors\n  --no-keep-awake          do not stop Windows sleeping while the job runs\n  --eject                  safely eject a removable destination when the job finishes without errors\n  --safe-names             USB sticks: keep the temp name + rename for every file (slower, no partial file under the real name)\n  --overwrite MODE         different (default) | newer | always | never\n  --include \"a;b\"          wildcard include list        --exclude \"a;b/\"   wildcard exclude list (trailing / = folders)\n  --min-mb N  --max-mb N   size limits                  --days N          only files modified in the last N days\n  --threads N              files in parallel (0 = auto)  --buffer MB       block size 1-64 (default 4)\n  --io MODE                auto (default) | buffered | direct\n  --method MODE            auto (default) | pipeline | native\n  --chunks N               workers per big file, 0 = auto\n  --retries N              extra attempts per file (default 3)\n  --wait SECONDS           how long to wait for an unplugged destination to return (default 120)\n  --acl                    copy NTFS permissions and alternate data streams\n  --split                  FAT32 destination: write files over 4 GB as .001/.002 parts\n  --no-flush               do not force data to disk before finishing each file\n  --no-dirtimes            do not copy folder timestamps\n  --recycle                delete: send to the Recycle Bin (Windows)\n  --usn                    EXPERIMENTAL (Windows, NTFS, run as administrator): copy only what the NTFS change journal says changed\n  --full-scan              with --usn: force a full folder walk this time\n  --autotune               adjust the number of parallel files live while copying (with --threads 0)\n  --delta                  big files that already exist in DEST: rewrite only the blocks that changed\n  --delta-min-mb N         delta applies to files at least N MB (default 32)\n  --dry-run                preview only: show what would be copied/deleted, change nothing\n  --vss                    read files that another program holds open from a Volume Shadow Copy (Windows, administrator)\n  --also DEST              copy to a second destination too, afterwards (repeatable; the source is read again from cache)\n  --manifest               write cfmanifest.json (SHA-256 of every file) into DEST after the job\n  --sign KEYFILE           sign the manifest with an ECDSA key (created if missing); implies --manifest\n  --pin KEYID              audit: require the manifest to be signed by this key id\n  --extra                  audit: also list files that are not in the manifest\n  --quiet-secs N           watch: wait N seconds after the last change before syncing (default 5)\n  --mirror                 watch: also delete from DEST what was deleted from SOURCE (needs --yes)\n  --listen ADDR            receive: address to listen on (default 127.0.0.1 = this PC only; use 0.0.0.0 for the LAN)\n  --port N                 receive: TCP port (default 9333)\n  --psk-file FILE          receive/send: the shared secret file (created by 'receive' if missing; copy it to the sender by hand)\n  --fingerprint HEX        send: the receiver's certificate fingerprint, as printed by 'receive'\n  --yes                    confirm destructive modes (sync, delete)\n  --quiet                  no progress output\n\nExit codes: 0 ok, 1 finished with errors, 2 bad usage, 3 cancelled (Ctrl+C)\n";
 
 	private static readonly CancellationTokenSource Ctl = new CancellationTokenSource();
 
@@ -399,6 +399,29 @@ internal static class Program
 				case "--versions":
 					o.KeepVersions = true;
 					break;
+				case "--versions-days":
+					o.KeepVersions = true;
+					o.VersionKeepDays = int.Parse(Next());
+					break;
+				case "--versions-keep":
+					o.KeepVersions = true;
+					o.VersionKeepCount = int.Parse(Next());
+					break;
+				case "--skip-cloud":
+					o.CloudFiles = CloudMode.Skip;
+					break;
+				case "--no-cloud-check":
+					CloudCheck = false;
+					break;
+				case "--mhl":
+					o.AscMhl = true;
+					break;
+				case "--smb-compress":
+					o.SmbCompress = true;
+					break;
+				case "--report":
+					ReportOut = Next();
+					break;
 				case "--on-finish":
 					onFinish = Next();
 					break;
@@ -770,6 +793,34 @@ internal static class Program
 					throw new ArgumentException("audit needs exactly one FOLDER");
 				}
 				return await Audit(list[0], o.Threads, extra, pin, quiet);
+			case "report":
+				return Report(list, outFile);
+			case "mhl":
+			{
+				if (list.Count != 1 || !Directory.Exists(list[0]))
+				{
+					throw new ArgumentException("mhl needs one FOLDER to seal");
+				}
+				MhlResult mhl = AscMhl.Write(list[0], typeof(AscMhl).Assembly.GetName().Version?.ToString(3) ?? "1", null, Ctl.Token);
+				Console.WriteLine(mhl.Message);
+				return mhl.Ok ? 0 : 1;
+			}
+			case "cloudscan":
+			{
+				if (list.Count == 0)
+				{
+					throw new ArgumentException("cloudscan needs at least one FILE or FOLDER");
+				}
+				CloudScanResult cs = CloudFiles.Scan(list, Ctl.Token);
+				Console.WriteLine(CloudFiles.Describe(cs));
+				foreach (string ex in cs.Examples)
+				{
+					Console.WriteLine("  e.g. " + ex);
+				}
+				return (cs.Files > 0) ? 1 : 0;
+			}
+			case "smbmap":
+				return SmbMap(list);
 			case "fakecheck":
 				if (list.Count != 1)
 				{
@@ -869,6 +920,22 @@ internal static class Program
 				Console.WriteLine("REM " + n);
 			}
 			return 0;
+		}
+		if (CloudCheck && o.Mode != JobMode.Delete && o.CloudFiles == CloudMode.Copy)
+		{
+			try
+			{
+				CloudScanResult cloud = CloudFiles.Scan(o.Sources, Ctl.Token);
+				if (cloud.Files > 0)
+				{
+					Console.WriteLine("NOTE: " + CloudFiles.Describe(cloud));
+					Console.WriteLine("      Copying them makes Windows download each one first. Add --skip-cloud to leave them out (or --no-cloud-check to stop this check).");
+				}
+			}
+			catch (OperationCanceledException)
+			{
+				return 3;
+			}
 		}
 		int num3 = await RunJob(o, quiet, useUsn, fullScan, compare: false);
 		foreach (string item in also)
@@ -1252,7 +1319,21 @@ internal static class Program
 		usn?.Commit(jobResult);
 		if (jobResult.Preview == null)
 		{
-			JobHistory.Append(new JobRecord(DateTime.Now - jobResult.Elapsed, o, jobResult, null), "cli");
+			JobRecord rec = new JobRecord(DateTime.Now - jobResult.Elapsed, o, jobResult, null);
+			JobHistory.Append(rec, "cli");
+			if (ReportOut.Length > 0)
+			{
+				try
+				{
+					HtmlReport.Write(ReportOut, JobHistory.FromRecord(rec, "cli"), includeFiles: true);
+					Console.WriteLine("Report written: " + ReportOut);
+				}
+				catch (Exception rex)
+				{
+					Console.Error.WriteLine("cfcopy: could not write the report: " + rex.Message);
+				}
+				ReportOut = "";
+			}
 		}
 		if (jobResult.Preview == null)
 		{
@@ -1320,6 +1401,62 @@ internal static class Program
 			return $"{num:0} {array[num2]}";
 		}
 		return $"{num:0.0} {array[num2]}";
+	}
+
+	private static string ReportOut = "";
+
+	private static bool CloudCheck = true;
+
+	private static int Report(List<string> args, string outFile)
+	{
+		int n = 1;
+		if (args.Count > 0 && (!int.TryParse(args[0], out n) || n < 1))
+		{
+			throw new ArgumentException("report: '" + args[0] + "' is not a job number (1 = the most recent)");
+		}
+		List<HistoryEntry> all = JobHistory.Read(n);
+		if (all.Count < n)
+		{
+			Console.WriteLine("The history has only " + all.Count + " job(s).");
+			return 2;
+		}
+		string path = (outFile.Length > 0) ? outFile : Path.Combine(Environment.CurrentDirectory, "CopyForge-report-" + all[n - 1].Started.ToString("yyyyMMdd-HHmmss") + ".html");
+		HtmlReport.Write(path, all[n - 1], includeFiles: true);
+		Console.WriteLine("Report written: " + path);
+		return 0;
+	}
+
+	/// <summary>Maps a network share with SMB compression turned on (New-SmbMapping -CompressNetworkTraffic), so copy tools, including this one, benefit.</summary>
+	private static int SmbMap(List<string> args)
+	{
+		if (args.Count != 2 || args[0].Length != 2 || args[0][1] != ':' || !char.IsLetter(args[0][0]) || !args[1].StartsWith("\\\\"))
+		{
+			throw new ArgumentException("smbmap needs a drive letter and a UNC path, e.g.  cfcopy smbmap Z: \\\\server\\share");
+		}
+		if (!OperatingSystem.IsWindows())
+		{
+			Console.WriteLine("smbmap works on Windows only.");
+			return 2;
+		}
+		ProcessStartInfo psi = new ProcessStartInfo(Path.Combine(Environment.SystemDirectory, "WindowsPowerShell", "v1.0", "powershell.exe"))
+		{
+			UseShellExecute = false,
+			RedirectStandardOutput = true,
+			RedirectStandardError = true
+		};
+		psi.ArgumentList.Add("-NoProfile");
+		psi.ArgumentList.Add("-NonInteractive");
+		psi.ArgumentList.Add("-Command");
+		// the drive and share travel in environment variables, never inside the command text
+		psi.ArgumentList.Add("New-SmbMapping -LocalPath $env:CF_LOCAL -RemotePath $env:CF_REMOTE -CompressNetworkTraffic $true -Persistent $false | Format-List LocalPath,RemotePath,Status");
+		psi.Environment["CF_LOCAL"] = args[0].ToUpperInvariant();
+		psi.Environment["CF_REMOTE"] = args[1];
+		using Process p = Process.Start(psi);
+		string output = p.StandardOutput.ReadToEnd() + p.StandardError.ReadToEnd();
+		p.WaitForExit();
+		Console.WriteLine(output.Trim());
+		Console.WriteLine((p.ExitCode == 0) ? "Mapped with SMB compression requested. Copy to/from " + args[0].ToUpperInvariant() + " as usual. It helps on compressible files over slower links; the server must support compression (Windows 11 / Server 2022 or later)." : "Mapping failed (exit code " + p.ExitCode + ").");
+		return p.ExitCode == 0 ? 0 : 1;
 	}
 
 	private static int FakeCheck(string folder, int maxMb, bool quiet)

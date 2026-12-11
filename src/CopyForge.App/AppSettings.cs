@@ -53,6 +53,18 @@ internal sealed class AppSettings
 
 	public bool KeepVersions { get; set; }
 
+	/// <summary>With KeepVersions: remove version folders older than this many days (0 = never).</summary>
+	public int VersionKeepDays { get; set; }
+
+	/// <summary>With KeepVersions: keep only the newest N version folders (0 = all).</summary>
+	public int VersionKeepCount { get; set; }
+
+	/// <summary>Write an ASC MHL seal into the destination after each clean copy.</summary>
+	public bool AscMhl { get; set; }
+
+	/// <summary>Global hotkey Ctrl+Alt+Shift+V: paste the files copied in Explorer into the folder that is open, with CopyForge.</summary>
+	public bool PasteHotkey { get; set; }
+
 	public bool CheckOnPlug { get; set; }
 
 	public bool LocalSendOn { get; set; }

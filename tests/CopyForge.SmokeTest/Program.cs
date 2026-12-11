@@ -563,6 +563,62 @@ internal static class Program
 			hl.Stop();
 			Check("notify: posts the summary with a title", res == "Notification sent." && got == sm && ctx.Request.Headers["Title"] == "CopyForge OK", res + " / " + got);
 		}
+		Console.WriteLine("-- v3.26 features");
+		{
+			Check("cloud: placeholder attributes are recognised", CloudFiles.IsOnlineOnly((FileAttributes)0x400000) && CloudFiles.IsOnlineOnly((FileAttributes)0x40000) && CloudFiles.IsOnlineOnly(FileAttributes.Offline) && !CloudFiles.IsOnlineOnly(FileAttributes.Archive | FileAttributes.ReparsePoint));
+			string tmp = Path.Combine(Path.GetTempPath(), "cf_v326_" + Guid.NewGuid().ToString("N"));
+			Directory.CreateDirectory(Path.Combine(tmp, "d", "sub"));
+			File.WriteAllText(Path.Combine(tmp, "d", "a.txt"), "hello\n");
+			File.WriteAllText(Path.Combine(tmp, "d", "sub", "b.txt"), "world\n");
+			CloudScanResult cs = CloudFiles.Scan(new[] { Path.Combine(tmp, "d") }, CancellationToken.None);
+			Check("cloud: scan counts files and finds no placeholders in a normal folder", cs.Total == 2 && cs.Files == 0);
+
+			// version retention
+			string vr = Path.Combine(tmp, "v");
+			Directory.CreateDirectory(Path.Combine(vr, "2020-01-01_000000", "x"));
+			File.WriteAllText(Path.Combine(vr, "2020-01-01_000000", "x", "f"), "old");
+			Directory.CreateDirectory(Path.Combine(vr, "keepme"));
+			string recent = DateTime.Now.AddHours(-1).ToString("yyyy-MM-dd_HHmmss");
+			string newer = DateTime.Now.AddMinutes(-5).ToString("yyyy-MM-dd_HHmmss");
+			Directory.CreateDirectory(Path.Combine(vr, recent));
+			Directory.CreateDirectory(Path.Combine(vr, newer));
+			VersionPrune.Run(vr, 30, 0, "", null);
+			Check("versions: older than N days removed, recent and foreign folders kept", !Directory.Exists(Path.Combine(vr, "2020-01-01_000000")) && Directory.Exists(Path.Combine(vr, recent)) && Directory.Exists(Path.Combine(vr, "keepme")));
+			VersionPrune.Run(vr, 0, 1, "", null);
+			Check("versions: keep-newest-N removes the rest", !Directory.Exists(Path.Combine(vr, recent)) && Directory.Exists(Path.Combine(vr, newer)) && Directory.Exists(Path.Combine(vr, "keepme")));
+			Directory.CreateDirectory(Path.Combine(vr, "2019-05-05_050505"));
+			VersionPrune.Run(vr, 1, 0, "2019-05-05_050505", null);
+			Check("versions: the folder of the running job is never removed", Directory.Exists(Path.Combine(vr, "2019-05-05_050505")));
+
+			// ASC MHL
+			string seal = Path.Combine(tmp, "d");
+			MhlResult m1 = AscMhl.Write(seal, "1.0", null, CancellationToken.None);
+			string chain = Path.Combine(seal, "ascmhl", "ascmhl_chain.xml");
+			string chainText = File.Exists(chain) ? File.ReadAllText(chain) : "";
+			Check("mhl: generation 1 written with a C4 chain entry", m1.Ok && m1.Generation == 1 && m1.Files == 2 && chainText.Contains("<c4>c4") && Directory.GetFiles(Path.Combine(seal, "ascmhl"), "0001_*.mhl").Length == 1, m1.Message);
+			string mhlText = File.ReadAllText(Directory.GetFiles(Path.Combine(seal, "ascmhl"), "0001_*.mhl")[0]);
+			Check("mhl: known xxh128 of 'hello\\n' is recorded", mhlText.Contains("6bba86c7e069f56d5a10b435f1c8e49c"));
+			Check("mhl: C4 id has 90 characters", AscMhl.C4(new byte[] { 1, 2, 3 }).Length == 90);
+			MhlResult m2 = AscMhl.Write(seal, "1.0", null, CancellationToken.None);
+			Check("mhl: generation 2 verifies the unchanged files", m2.Ok && m2.Generation == 2 && File.ReadAllText(Directory.GetFiles(Path.Combine(seal, "ascmhl"), "0002_*.mhl")[0]).Contains("action=\"verified\""));
+			File.AppendAllText(Path.Combine(seal, "a.txt"), "changed");
+			MhlResult m3 = AscMhl.Write(seal, "1.0", null, CancellationToken.None);
+			Check("mhl: refuses to seal when a sealed file changed", !m3.Ok && Directory.GetFiles(Path.Combine(seal, "ascmhl"), "*.mhl").Length == 2, m3.Message);
+
+			// HTML report
+			HistoryEntry he = new HistoryEntry { Started = DateTime.Now, Mode = "Copy", Sources = new List<string> { "C:\\<b>src</b>" }, Destination = Path.Combine(tmp, "d"), Verify = true, VerifyAlgo = "xxHash3", Finished = true, FilesProcessed = 2, Bytes = 12 };
+			string html = HtmlReport.Build(he, includeFiles: true);
+			Check("report: HTML-escapes paths and shows the outcome", html.Contains("&lt;b&gt;src&lt;/b&gt;") && !html.Contains("<b>src</b>") && html.Contains("COMPLETED WITHOUT ERRORS"));
+			JobOptions ro = new JobOptions { Sources = new List<string> { "C:\\a" }, Destination = "D:\\b", SmbCompress = true };
+			Check("smb: robocopy preview gets /COMPRESS", RoboCommand.Build(ro).Commands.Any(c => c.Contains("/COMPRESS")));
+			try
+			{
+				Directory.Delete(tmp, recursive: true);
+			}
+			catch
+			{
+			}
+		}
 		Console.WriteLine();
 		Console.WriteLine((_fail == 0) ? $"ALL PASSED ({_pass} checks)" : $"FAILED: {_fail} of {_pass + _fail} checks");
 		return (_fail == 0) ? 0 : 1;

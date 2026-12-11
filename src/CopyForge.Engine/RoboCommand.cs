@@ -31,6 +31,10 @@ public static class RoboCommand
 			break;
 		}
 		flags.Add("/MT:" + ((o.Threads > 0) ? Math.Clamp(o.Threads, 1, 128) : 16));
+		if (o.SmbCompress)
+		{
+			flags.Add("/COMPRESS");
+		}
 		flags.Add("/R:" + o.Retries + " /W:" + o.RetryWaitSeconds);
 		flags.Add(o.CopyNtfsExtras ? "/COPYALL /DCOPY:DAT" : "/COPY:DAT /DCOPY:DAT");
 		if (o.MinSizeBytes > 0)

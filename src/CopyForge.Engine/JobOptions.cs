@@ -102,6 +102,21 @@ public sealed class JobOptions
 	/// <summary>Keep the old copy of every file that is overwritten or (sync) deleted, in .cf_versions\\date_time inside the destination.</summary>
 	public bool KeepVersions { get; set; }
 
+	/// <summary>With KeepVersions: delete version folders older than this many days (0 = never).</summary>
+	public int VersionKeepDays { get; set; }
+
+	/// <summary>With KeepVersions: keep only the newest N version folders (0 = all).</summary>
+	public int VersionKeepCount { get; set; }
+
+	/// <summary>OneDrive/SharePoint online-only placeholders: copy (download) them or leave them out.</summary>
+	public CloudMode CloudFiles { get; set; }
+
+	/// <summary>Write an ASC MHL (Media Hash List) seal into the destination after a clean job.</summary>
+	public bool AscMhl { get; set; }
+
+	/// <summary>Only used for the robocopy preview: add /COMPRESS (SMB compression on network copies).</summary>
+	public bool SmbCompress { get; set; }
+
 	public bool DryRun { get; set; }
 
 	public bool UseVss { get; set; }

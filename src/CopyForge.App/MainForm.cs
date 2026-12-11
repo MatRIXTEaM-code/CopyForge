@@ -858,6 +858,10 @@ public sealed class MainForm : Form
 		{
 			ShowMain();
 		});
+		menu.Items.Add("Test a USB stick / card for fake capacity...", null, async delegate
+		{
+			await TestDriveCapacityAsync();
+		});
 		menu.Items.Add("Save the current job as a preset", null, delegate
 		{
 			SaveCurrentAsPreset();
@@ -1019,9 +1023,198 @@ public sealed class MainForm : Form
 		await StartAsync(o);
 	}
 
+	[DllImport("user32.dll")]
+	private static extern bool RegisterHotKey(IntPtr hWnd, int id, uint modifiers, uint vk);
+
+	[DllImport("user32.dll")]
+	private static extern bool UnregisterHotKey(IntPtr hWnd, int id);
+
+	[DllImport("user32.dll")]
+	private static extern IntPtr GetForegroundWindow();
+
+	[DllImport("user32.dll", CharSet = CharSet.Unicode)]
+	private static extern int GetClassName(IntPtr hWnd, System.Text.StringBuilder text, int count);
+
+	private const int PasteHotkeyId = 0x4346;
+
+	private bool _hotkeyOn;
+
+	/// <summary>Registers or removes Ctrl+Alt+Shift+V depending on the setting.</summary>
+	private void ApplyPasteHotkey()
+	{
+		if (!IsHandleCreated)
+		{
+			return;
+		}
+		if (_hotkeyOn)
+		{
+			UnregisterHotKey(base.Handle, PasteHotkeyId);
+			_hotkeyOn = false;
+		}
+		if (_cfg.PasteHotkey)
+		{
+			// MOD_ALT 1 | MOD_CONTROL 2 | MOD_SHIFT 4 | MOD_NOREPEAT 0x4000
+			_hotkeyOn = RegisterHotKey(base.Handle, PasteHotkeyId, 0x4007u, (uint)'V');
+			if (!_hotkeyOn)
+			{
+				_log.Add("HOTKEY  -  Ctrl+Alt+Shift+V is already used by another program; paste hotkey not active", Theme.Warn);
+			}
+		}
+	}
+
+	/// <summary>The folder shown in the Explorer window that has focus (or the Desktop), or null.</summary>
+	private static string? ForegroundExplorerFolder(IntPtr hwnd)
+	{
+		System.Text.StringBuilder cls = new System.Text.StringBuilder(64);
+		GetClassName(hwnd, cls, cls.Capacity);
+		string c = cls.ToString();
+		if (c == "Progman" || c == "WorkerW")
+		{
+			return Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory);
+		}
+		if (c != "CabinetWClass")
+		{
+			return null;
+		}
+		try
+		{
+			Type? t = Type.GetTypeFromProgID("Shell.Application");
+			if (t == null)
+			{
+				return null;
+			}
+			dynamic shell = Activator.CreateInstance(t)!;
+			foreach (dynamic w in shell.Windows())
+			{
+				try
+				{
+					if ((long)w.HWND == hwnd.ToInt64())
+					{
+						string path = (string)w.Document.Folder.Self.Path;
+						return Directory.Exists(path) ? path : null;
+					}
+				}
+				catch
+				{
+				}
+			}
+		}
+		catch
+		{
+		}
+		return null;
+	}
+
+	private void PasteWithCopyForge()
+	{
+		string? folder = ForegroundExplorerFolder(GetForegroundWindow());
+		if (folder == null)
+		{
+			Balloon("CopyForge paste", "Open a normal Explorer folder (not This PC or a search) and press the hotkey there.", bad: true);
+			return;
+		}
+		if (_job != null)
+		{
+			Balloon("CopyForge paste", "A job is already running.", bad: true);
+			return;
+		}
+		string[] files = Clipboard.ContainsFileDropList() ? Clipboard.GetFileDropList().Cast<string>().Where((string x) => File.Exists(x) || Directory.Exists(x)).ToArray() : Array.Empty<string>();
+		if (files.Length == 0)
+		{
+			Balloon("CopyForge paste", "Nothing copied in Explorer yet: select files, press Ctrl+C, open the target folder, then press the hotkey.", bad: true);
+			return;
+		}
+		bool cut = false;
+		try
+		{
+			if (Clipboard.GetData("Preferred DropEffect") is MemoryStream ms && ms.Length >= 4)
+			{
+				cut = (new BinaryReader(ms).ReadInt32() & 2) != 0;
+			}
+		}
+		catch
+		{
+		}
+		_segMode.SelectedIndex = cut ? 1 : 0;
+		_fSrc.Text = string.Join(Environment.NewLine, files);
+		_fDst.Text = folder;
+		ShowMain();
+		_log.Add($"PASTE  -  {files.Length} item(s) from the Explorer clipboard -> {folder}" + (cut ? "  (cut = move)" : ""), Theme.Accent);
+		_ = StartAsync();
+	}
+
+	private void Balloon(string title, string text, bool bad)
+	{
+		if (_tray == null)
+		{
+			return;
+		}
+		_tray.BalloonTipTitle = title;
+		_tray.BalloonTipText = text;
+		_tray.BalloonTipIcon = (bad ? ToolTipIcon.Warning : ToolTipIcon.Info);
+		_tray.ShowBalloonTip(6000);
+	}
+
+	private async Task TestDriveCapacityAsync()
+	{
+		if (_job != null)
+		{
+			HudDialog.Notify(this, "BUSY", "Finish the running job first.");
+			return;
+		}
+		using FolderBrowserDialog dlg = new FolderBrowserDialog
+		{
+			Description = "Pick the USB stick / card to test (any folder on it)",
+			UseDescriptionForTitle = true
+		};
+		if (dlg.ShowDialog(this) != DialogResult.OK || string.IsNullOrWhiteSpace(dlg.SelectedPath))
+		{
+			return;
+		}
+		string target = dlg.SelectedPath;
+		if (!HudDialog.Confirm(this, "TEST DRIVE CAPACITY", "This fills the free space on the drive holding\n" + target + "\nwith test data, reads it back, then deletes it. It can take a long time on a big stick, and does not touch your files.\n\nStart the test?", danger: false, "START TEST", "CANCEL"))
+		{
+			return;
+		}
+		SetRunning(running: true);
+		SetStatus("TESTING DRIVE CAPACITY", Theme.Accent, pulse: true);
+		_cts = new CancellationTokenSource();
+		CancellationToken token = _cts.Token;
+		CapacityResult? res = null;
+		try
+		{
+			res = await Task.Run(() => CapacityTest.Run(target, 0L, delegate(string m)
+			{
+				BeginInvoke(delegate
+				{
+					_log.Add("DRIVE TEST  -  " + m);
+				});
+			}, token));
+		}
+		catch (OperationCanceledException)
+		{
+			_log.Add("DRIVE TEST  -  cancelled; test files removed", Theme.Warn);
+		}
+		catch (Exception ex)
+		{
+			_log.Add("DRIVE TEST  -  " + ex.Message, Theme.Bad);
+		}
+		SetRunning(running: false);
+		SetStatus("READY", Theme.Ok, pulse: false);
+		if (res != null)
+		{
+			_log.Add("DRIVE TEST  -  " + res.Summary, res.Passed ? Theme.Ok : Theme.Bad);
+			HudDialog.Notify(this, res.Passed ? "DRIVE LOOKS GENUINE" : "DRIVE FAILED THE TEST", res.Summary, !res.Passed);
+		}
+	}
+
 	protected override void WndProc(ref Message m)
 	{
 		base.WndProc(ref m);
+		if (m.Msg == 0x0312 && (int)m.WParam == PasteHotkeyId)
+		{
+			PasteWithCopyForge();
+		}
 		if (m.Msg == 0x0219 && _cfg.CheckOnPlug && (long)m.WParam == 0x8000)
 		{
 			try
@@ -1097,6 +1290,10 @@ public sealed class MainForm : Form
 		{
 			_anim.Dispose();
 			_plugCts.Cancel();
+			if (_hotkeyOn && IsHandleCreated)
+			{
+				UnregisterHotKey(base.Handle, PasteHotkeyId);
+			}
 			_lsCts?.Cancel();
 			_tray?.Dispose();
 			_bgCache?.Dispose();
@@ -1161,6 +1358,7 @@ public sealed class MainForm : Form
 			}
 			_cfg.Save();
 			UpdateVerifyLabel();
+			ApplyPasteHotkey();
 		};
 		_bPause.Click += delegate
 		{
@@ -1257,6 +1455,7 @@ public sealed class MainForm : Form
 		base.Shown += delegate
 		{
 			EnsureTray().Visible = true;
+			ApplyPasteHotkey();
 			ApplyLocalSend();
 			if (_startLs)
 			{
@@ -1436,6 +1635,9 @@ public sealed class MainForm : Form
 		jobOptions.LimitMBps = _cfg.LimitMBps;
 		jobOptions.VerifySkipped = _cfg.VerifySkipped;
 		jobOptions.KeepVersions = _cfg.KeepVersions && CurrentMode != JobMode.Delete;
+		jobOptions.VersionKeepDays = _cfg.VersionKeepDays;
+		jobOptions.VersionKeepCount = _cfg.VersionKeepCount;
+		jobOptions.AscMhl = _cfg.AscMhl && CurrentMode != JobMode.Delete;
 		jobOptions.ResumeMB = _cfg.ResumeMB;
 		jobOptions.LogPath = (_cfg.WriteLog ? AppSettings.LogPath : "");
 		jobOptions.Include = _fInc.Text;
@@ -1747,6 +1949,30 @@ public sealed class MainForm : Form
 		if (preset == null)
 		{
 			opts = OfferSplit(opts);
+		}
+		if (opts.Mode != JobMode.Delete && opts.CloudFiles == CloudMode.Copy && opts.ExplicitPairs == null)
+		{
+			CloudScanResult cloud = null;
+			SetStatus("CHECKING FOR ONLINE-ONLY FILES", Theme.Accent, pulse: true);
+			try
+			{
+				List<string> scanSources = opts.Sources.ToList();
+				cloud = await Task.Run(() => CloudFiles.Scan(scanSources, CancellationToken.None));
+			}
+			catch
+			{
+			}
+			SetStatus("READY", Theme.Ok, pulse: false);
+			if (cloud != null && cloud.Files > 0)
+			{
+				string eg = (cloud.Examples.Count > 0) ? ("\n\ne.g. " + cloud.Examples[0]) : "";
+				bool leaveOut = HudDialog.Confirm(this, "ONLINE-ONLY CLOUD FILES", CloudFiles.Describe(cloud) + "\n\nCopying them makes Windows download every one first: slow, and it uses disk space and data." + eg + "\n\nLeave them out of this job?", danger: false, "LEAVE THEM OUT", "COPY (DOWNLOAD) THEM");
+				if (leaveOut)
+				{
+					opts = opts.Clone();
+					opts.CloudFiles = CloudMode.Skip;
+				}
+			}
 		}
 		SaveSettings();
 		_failedPairs = null;

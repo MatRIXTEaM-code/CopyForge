@@ -1,5 +1,16 @@
 # Changelog
 
+## 3.26.0
+
+- **Online-only cloud files.** Before a copy starts, CopyForge now looks for OneDrive / SharePoint placeholder files (the data is not on this PC; copying them makes Windows download each one). The GUI asks whether to leave them out; the CLI prints a note and has `--skip-cloud` (leave out) and `--no-cloud-check`. `cfcopy cloudscan PATH...` just counts them.
+- **Paste with CopyForge hotkey** (Settings, off by default): copy files in Explorer with Ctrl+C, open the target folder, press Ctrl+Alt+Shift+V. CopyForge reads the clipboard (cut = move) and the folder shown in the focused Explorer window and starts the job (after the usual confirm).
+- **HTML job report**: History window > "Report (HTML)", CLI `cfcopy report [N] [--out FILE]` or `--report FILE` after a job. One page: who, when, outcome, files, bytes, verification, errors, and per-file SHA-256 when the destination holds a manifest. Prints to PDF from any browser.
+- **ASC MHL seals** (Settings or `--mhl`; `cfcopy mhl FOLDER` for an existing folder): writes the `ascmhl` folder (xxh128, history chain with C4 ids, directory hashes) after a clean job. A second seal marks unchanged files "verified" and refuses to seal if a sealed file changed or vanished. Checked against the reference `ascmhl` tool: it accepted the seals and computed identical root hashes.
+- **Version clean-up**: with "keep old copies", Settings has "remove old copies after N days" and "keep newest N sets" (`--versions-days`, `--versions-keep`). Only folders CopyForge named (date_time) are ever removed, and never the current job's.
+- **SMB compression**: `cfcopy smbmap Z: \\server\share` maps a share with SMB compression on (Windows 11 / Server 2022+); `--smb-compress` adds /COMPRESS to the `--show-robocopy` command. CopyForge's own copy engine cannot ask for compression per file, so the mapped drive is the way.
+- **Fake-capacity test in the app**: tray menu > "Test a USB stick / card for fake capacity..." (the command line `cfcopy fakecheck` already existed).
+- History window is wider (1660 px) for the new button; Settings is taller (720 px).
+
 ## 3.25.2
 
 - Settings window: it is now taller and wider (1100 x 640). The form's 10 px padding meant the panel was shorter than the controls inside it, so the bottom row and the right edge were clipped.
