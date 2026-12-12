@@ -76,7 +76,7 @@ public sealed class IgnoreSet
 				continue;
 			}
 			string rx = Regex.Escape(p).Replace("\\*\\*/", "(.*/)?").Replace("\\*\\*", ".*").Replace("\\*", "[^/]*").Replace("\\?", "[^/]");
-			rules.Add(new Rule(new Regex("^" + rx + "$", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant | RegexOptions.Compiled), anchored, dirOnly));
+			rules.Add(new Rule(new Regex("^" + rx + "$", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant | RegexOptions.Compiled, TimeSpan.FromMilliseconds(200)), anchored, dirOnly));
 		}
 		if (rules.Count == 0)
 		{
@@ -109,7 +109,16 @@ public sealed class IgnoreSet
 					// a folder-only pattern also covers everything inside that folder, which the walk never enters
 					continue;
 				}
-				if (r.Rx.IsMatch(r.Anchored ? rel : name))
+				bool hit;
+				try
+				{
+					hit = r.Rx.IsMatch(r.Anchored ? rel : name);
+				}
+				catch (RegexMatchTimeoutException)
+				{
+					hit = false;
+				}
+				if (hit)
 				{
 					return true;
 				}

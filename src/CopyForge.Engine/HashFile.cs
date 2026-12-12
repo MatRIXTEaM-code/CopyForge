@@ -81,7 +81,7 @@ public static class HashFile
 		}, async delegate((string hash, string rel) it, CancellationToken t)
 		{
 			string path = Path.GetFullPath(Path.Combine(rootFull, it.rel));
-			if (!path.StartsWith(rootFull, StringComparison.OrdinalIgnoreCase))
+			if (!path.StartsWith(rootFull.TrimEnd(Path.DirectorySeparatorChar) + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase))
 			{
 				bad.Add(it.rel + " (path leaves the folder)");
 			}

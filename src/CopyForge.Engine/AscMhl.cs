@@ -21,6 +21,13 @@ public sealed record MhlResult(bool Ok, int Generation, int Files, string Messag
 /// </summary>
 public static class AscMhl
 {
+	/// <summary>Reads XML from a drive that may not be ours: DTDs are refused and nothing external is fetched.</summary>
+	private static XDocument LoadXml(string path)
+	{
+		using System.Xml.XmlReader r = System.Xml.XmlReader.Create(path, new System.Xml.XmlReaderSettings { DtdProcessing = System.Xml.DtdProcessing.Prohibit, XmlResolver = null, MaxCharactersInDocument = 64L * 1024 * 1024 });
+		return XDocument.Load(r);
+	}
+
 	public const string DirName = "ascmhl";
 
 	private const string Ns = "urn:ASC:MHL:v2.0";
@@ -102,7 +109,7 @@ public static class AscMhl
 		{
 			return 0;
 		}
-		XDocument d = XDocument.Load(chain);
+		XDocument d = LoadXml(chain);
 		XNamespace n = ChainNs;
 		XElement? last = d.Root?.Elements(n + "hashlist").OrderBy(e => (int)e.Attribute("sequencenr")!).LastOrDefault();
 		if (last == null)
@@ -131,7 +138,7 @@ public static class AscMhl
 				return new MhlResult(false, prevGen, 0, "The ascmhl history is damaged (missing " + Path.GetFileName(prevFile) + "); nothing written.");
 			}
 			XNamespace n = Ns;
-			foreach (XElement h in XDocument.Load(prevFile).Root!.Element(n + "hashes")!.Elements(n + "hash"))
+			foreach (XElement h in LoadXml(prevFile).Root!.Element(n + "hashes")!.Elements(n + "hash"))
 			{
 				XElement? x = h.Element(n + "xxh128");
 				if (x == null)
@@ -233,7 +240,7 @@ public static class AscMhl
 		string c4 = C4(File.ReadAllBytes(full));
 		string chainPath = Path.Combine(mhlDir, "ascmhl_chain.xml");
 		XNamespace cn = ChainNs;
-		XDocument chain = File.Exists(chainPath) ? XDocument.Load(chainPath) : new XDocument(new XDeclaration("1.0", "UTF-8", null), new XElement(cn + "ascmhldirectory"));
+		XDocument chain = File.Exists(chainPath) ? LoadXml(chainPath) : new XDocument(new XDeclaration("1.0", "UTF-8", null), new XElement(cn + "ascmhldirectory"));
 		chain.Root!.Add(new XElement(cn + "hashlist", new XAttribute("sequencenr", gen), new XElement(cn + "path", fileName), new XElement(cn + "c4", c4)));
 		File.WriteAllText(chainPath, chain.ToString().Replace("\r\n", "\n"), new UTF8Encoding(false));
 		string msg = $"ASC MHL seal written: generation {gen}, {files.Count:N0} file(s), ascmhl\\{fileName}";

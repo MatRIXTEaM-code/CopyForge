@@ -45,7 +45,7 @@ public sealed class PathFilter
 				bool flag = text2.Contains('/');
 				string text3 = Regex.Escape(text2).Replace("\\*", ".*").Replace("\\?", ".");
 				string pattern = (flag ? ("(^|/)" + text3 + "$") : ("^" + text3 + "$"));
-				list.Add(new Rule(new Regex(pattern, RegexOptions.IgnoreCase | RegexOptions.Compiled | RegexOptions.CultureInvariant), flag, dirOnly));
+				list.Add(new Rule(new Regex(pattern, RegexOptions.IgnoreCase | RegexOptions.Compiled | RegexOptions.CultureInvariant, TimeSpan.FromMilliseconds(200)), flag, dirOnly));
 			}
 		}
 		return list;
@@ -53,7 +53,14 @@ public sealed class PathFilter
 
 	private static bool Hit(Rule r, string rel, string name)
 	{
-		return r.Rx.IsMatch(r.IsPath ? rel.Replace('\\', '/') : name);
+		try
+		{
+			return r.Rx.IsMatch(r.IsPath ? rel.Replace('\\', '/') : name);
+		}
+		catch (RegexMatchTimeoutException)
+		{
+			return false;
+		}
 	}
 
 	public bool DirExcluded(string rel, string name)

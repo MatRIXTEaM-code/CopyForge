@@ -1,5 +1,12 @@
 # Changelog
 
+## 3.27.1 (security hardening)
+
+- Checksum-file check (`hashcheck`): the "path leaves the folder" test now requires a folder separator, so a sibling folder with the same name prefix (C:\data vs C:\data2) can no longer slip through.
+- ASC MHL files are read with DTD processing refused and no external resolver, since they can come from a drive we did not write.
+- Wildcard rules (`.cfignore`, include/exclude) have a 200 ms match timeout so a hostile pattern cannot stall a job.
+- Review found no vulnerable or deprecated NuGet packages.
+
 ## 3.27.0
 
 - `cfcopy scrub FOLDER [--notify URL]`: re-checks a backup against its cfmanifest.json (same check as `audit`) and, with `--notify`, sends a message only when something changed or went missing (`--notify-always` also reports clean runs). `schedule add` accepts `scrub`, so a weekly integrity check is one command. The message holds counts only, never file names.
