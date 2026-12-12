@@ -1,5 +1,9 @@
 # Changelog
 
+## 3.26.2
+
+- History window: the status after "Report (HTML)" was cut off ("REPORT SAVED IN D…"); it now just says REPORT SAVED.
+
 ## 3.26.1
 
 - Diagnostics window: closing it while the report was still being built caused an "ObjectDisposedException" entry in the crash log. The late result is now dropped quietly.

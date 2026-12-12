@@ -246,7 +246,7 @@ internal sealed class HistoryForm : Form
 				string file = System.IO.Path.Combine(dir, "CopyForge-report-" + e.Started.ToString("yyyyMMdd-HHmmss") + ".html");
 				HtmlReport.Write(file, e, includeFiles: true);
 				System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(file) { UseShellExecute = true });
-				SetStat("REPORT SAVED IN DOCUMENTS\\CopyForge reports", Theme.Ok);
+				SetStat("REPORT SAVED", Theme.Ok);
 			}
 			catch (Exception ex)
 			{
