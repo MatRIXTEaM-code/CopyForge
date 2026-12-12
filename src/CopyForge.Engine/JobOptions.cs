@@ -117,6 +117,14 @@ public sealed class JobOptions
 	/// <summary>Only used for the robocopy preview: add /COMPRESS (SMB compression on network copies).</summary>
 	public bool SmbCompress { get; set; }
 
+	/// <summary>Copy mode only: do not copy a file when an identical one (same size and content hash) already exists elsewhere in the destination.</summary>
+	public bool SkipDuplicates { get; set; }
+
+	/// <summary>Honour .cfignore files found in source folders.</summary>
+	public bool UseCfIgnore { get; set; } = true;
+
+	public bool AutoReport { get; set; }
+
 	public bool DryRun { get; set; }
 
 	public bool UseVss { get; set; }

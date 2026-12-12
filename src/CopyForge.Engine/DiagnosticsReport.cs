@@ -283,6 +283,23 @@ public static class DiagnosticsReport
 							}
 						}
 					}
+					string healthRoot = Path.GetPathRoot(fullPath) ?? "";
+					if (healthRoot.Length >= 2 && char.IsLetter(healthRoot[0]) && healthRoot[1] == ':' && Directory.Exists(healthRoot))
+					{
+						DriveHealthInfo dh = DriveHealth.Check(fullPath);
+						if (dh.Problem)
+						{
+							Line("WARN", "Windows says the destination disk is NOT healthy: " + dh.Describe(healthRoot) + " Back up what is on it before trusting it with more data.");
+						}
+						else if (dh.Known)
+						{
+							Line("INFO", "Destination disk health: " + dh.Describe(healthRoot));
+						}
+						else
+						{
+							Line("INFO", "Destination disk health: " + dh.Describe(healthRoot));
+						}
+					}
 					if (text != null && hashSet.Contains(text))
 					{
 						Line("INFO", (current.Mode == JobMode.Move) ? "Source and destination are on the same volume: Move is an instant rename." : "Source and destination are on the same volume: copies share one disk and are slower on hard drives (try 1-2 threads).");

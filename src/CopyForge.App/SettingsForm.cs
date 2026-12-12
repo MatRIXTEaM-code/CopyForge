@@ -112,6 +112,16 @@ internal sealed class SettingsForm : Form
 		Text = "Write an ASC MHL seal (ascmhl folder) into the destination after a clean copy"
 	};
 
+	private readonly HudCheck _chkDup = new HudCheck
+	{
+		Text = "Copy only: skip a file when identical content (same size and SHA-256) is already elsewhere in the destination"
+	};
+
+	private readonly HudCheck _chkAutoRep = new HudCheck
+	{
+		Text = "Save an HTML report of every job (Documents\\CopyForge reports)"
+	};
+
 	private readonly HudCheck _chkHotkey = new HudCheck
 	{
 		Text = "Hotkey Ctrl+Alt+Shift+V: paste Explorer-copied files into the open folder with CopyForge"
@@ -262,7 +272,7 @@ internal sealed class SettingsForm : Form
 		BackColor = Theme.Bg;
 		base.Padding = new Padding(10);
 		base.StartPosition = FormStartPosition.CenterParent;
-		base.ClientSize = new Size(1100, 720);
+		base.ClientSize = new Size(1100, 760);
 		base.FormBorderStyle = FormBorderStyle.FixedDialog;
 		base.MaximizeBox = (base.MinimizeBox = false);
 		base.ShowInTaskbar = false;
@@ -270,7 +280,7 @@ internal sealed class SettingsForm : Form
 		NativeUi.DarkTitleBar(this);
 		_panel.Dock = DockStyle.Fill;
 		base.Controls.Add(_panel);
-		_panel.Controls.AddRange(_lblMethod, _segMethod, _lblVerify, _segVerify, _chkClone, _chkEject, _chkDirect, _stLimit, _chkSkipVerify, _chkLog, _chkShutdown, _chkVersions, _chkMhl, _chkHotkey, _stVerDays, _stVerKeep, _stResume, _stParity, _bRepair, _bLocalSend, _chkPlug, _chkTop, _lblHook, _fHook, _fErrHook, _fNotify, _stChunks, _stRetries, _stWait, _chkManifest, _chkSign, _chkDelta, _chkAuto, _chkVss, _chkShell, _lblInfo, _bReset, _bAudit, _bClose);
+		_panel.Controls.AddRange(_lblMethod, _segMethod, _lblVerify, _segVerify, _chkClone, _chkEject, _chkDirect, _stLimit, _chkSkipVerify, _chkLog, _chkShutdown, _chkVersions, _chkMhl, _chkDup, _chkAutoRep, _chkHotkey, _stVerDays, _stVerKeep, _stResume, _stParity, _bRepair, _bLocalSend, _chkPlug, _chkTop, _lblHook, _fHook, _fErrHook, _fNotify, _stChunks, _stRetries, _stWait, _chkManifest, _chkSign, _chkDelta, _chkAuto, _chkVss, _chkShell, _lblInfo, _bReset, _bAudit, _bClose);
 		_lblMethod.SetBounds(20, 42, 300, 14);
 		_segMethod.SetBounds(20, 60, 500, 28);
 		_stChunks.SetBounds(20, 104, 300, 26);
@@ -304,13 +314,15 @@ internal sealed class SettingsForm : Form
 		_lblInfo.Text = "AUTO uses Windows' own copy (instant on ReFS / offload-capable storage) when source and destination are on the same drive, and the CopyForge pipeline otherwise. Block cloning is tried first on same-volume ReFS copies. Workers per big file: AUTO only splits very large files between fast SSDs. Settings file: " + AppSettings.FilePath;
 		_chkMhl.SetBounds(20, 534, 520, 22);
 		_chkHotkey.SetBounds(20, 560, 520, 22);
+		_chkDup.SetBounds(20, 586, 1040, 22);
+		_chkAutoRep.SetBounds(20, 612, 520, 22);
 		_stVerDays.SetBounds(560, 534, 340, 26);
 		_stVerKeep.SetBounds(560, 566, 340, 26);
-		_bReset.SetBounds(20, 634, 110, 34);
-		_bAudit.SetBounds(146, 634, 170, 34);
-		_bClose.SetBounds(930, 634, 130, 34);
-		_bRepair.SetBounds(332, 634, 220, 34);
-		_bLocalSend.SetBounds(560, 634, 150, 34);
+		_bReset.SetBounds(20, 674, 110, 34);
+		_bAudit.SetBounds(146, 674, 170, 34);
+		_bClose.SetBounds(930, 674, 130, 34);
+		_bRepair.SetBounds(332, 674, 220, 34);
+		_bLocalSend.SetBounds(560, 674, 150, 34);
 		_segMethod.SelectedIndex = Math.Clamp(cfg.MethodIndex, 0, 2);
 		_segVerify.SelectedIndex = Math.Clamp(cfg.VerifyAlgoIndex, 0, 3);
 		_chkClone.Checked = cfg.BlockClone;
@@ -327,6 +339,8 @@ internal sealed class SettingsForm : Form
 		_chkVersions.Checked = cfg.KeepVersions;
 		_chkMhl.Checked = cfg.AscMhl;
 		_chkHotkey.Checked = cfg.PasteHotkey;
+		_chkDup.Checked = cfg.SkipDuplicates;
+		_chkAutoRep.Checked = cfg.AutoReport;
 		_stVerDays.Value = cfg.VersionKeepDays;
 		_stVerKeep.Value = cfg.VersionKeepCount;
 		_stResume.Value = cfg.ResumeMB;
@@ -452,6 +466,10 @@ internal sealed class SettingsForm : Form
 			_chkVersions.Checked = false;
 			_chkMhl.Checked = false;
 			_chkHotkey.Checked = false;
+			_chkDup.Checked = false;
+			_chkAutoRep.Checked = false;
+			_cfg.SkipDuplicates = false;
+			_cfg.AutoReport = false;
 			_stVerDays.Value = 0L;
 			_stVerKeep.Value = 0L;
 			_stResume.Value = 256L;
@@ -526,6 +544,20 @@ internal sealed class SettingsForm : Form
 			if (!_loading)
 			{
 				_cfg.AscMhl = _chkMhl.Checked;
+			}
+		};
+		_chkDup.CheckedChanged += delegate
+		{
+			if (!_loading)
+			{
+				_cfg.SkipDuplicates = _chkDup.Checked;
+			}
+		};
+		_chkAutoRep.CheckedChanged += delegate
+		{
+			if (!_loading)
+			{
+				_cfg.AutoReport = _chkAutoRep.Checked;
 			}
 		};
 		_chkHotkey.CheckedChanged += delegate

@@ -87,6 +87,18 @@ public sealed class CopyJob
 
 	private readonly PathFilter _filter;
 
+	private readonly IgnoreSet _ignore = new IgnoreSet();
+
+	private long _dupSkipped;
+
+	private long _dupBytes;
+
+	private Dictionary<long, List<string>>? _dstBySize;
+
+	private readonly Dictionary<string, string> _dupHashCache = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+
+	private readonly object _dupLock = new object();
+
 	private readonly Stopwatch _sw = new Stopwatch();
 
 	private readonly ConcurrentQueue<string> _errors = new ConcurrentQueue<string>();
@@ -709,6 +721,14 @@ public sealed class CopyJob
 
 	private void Walk(DirectoryInfo dir, string rel, string dstDir, Plan plan, bool forDelete, CancellationToken ct)
 	{
+		if (_o.UseCfIgnore)
+		{
+			int added = _ignore.AddFrom(dir.FullName);
+			if (added > 0 && !forDelete)
+			{
+				Info($".cfignore in {dir.FullName}: {added} rule(s).");
+			}
+		}
 		foreach (FileSystemInfo item in dir.EnumerateFileSystemInfos("*", EnumOpts))
 		{
 			ct.ThrowIfCancellationRequested();
@@ -729,6 +749,14 @@ public sealed class CopyJob
 				text = item.Name;
 			}
 			string rel2 = text;
+			if (_o.UseCfIgnore && _ignore.IsIgnored(item.FullName, item is DirectoryInfo))
+			{
+				if (!forDelete && Interlocked.Increment(ref _ignored) <= 3)
+				{
+					Info("Left out by .cfignore: " + item.FullName);
+				}
+				continue;
+			}
 			if (item is DirectoryInfo directoryInfo)
 			{
 				if (!_filter.DirExcluded(rel2, directoryInfo.Name))
@@ -817,6 +845,19 @@ public sealed class CopyJob
 		switch (decision)
 		{
 		case Decision.Copy:
+			if (_o.SkipDuplicates && !flag && _o.Mode == JobMode.Copy && !_o.DryRun && IsDuplicateOnDestination(f, dst, out string? twin))
+			{
+				plan.Expected.Add(dst);
+				_skipped++;
+				Interlocked.Increment(ref _dupSkipped);
+				Interlocked.Add(ref _dupBytes, f.Length);
+				_log?.Row("skipped-duplicate", f.FullName, twin ?? "", f.Length);
+				if (Interlocked.Read(ref _dupSkipped) <= 3)
+				{
+					Info("Duplicate left out (identical content already at " + twin + "): " + f.FullName);
+				}
+				break;
+			}
 			if (IsFat32 && f.Length > Fat32Max && !flag)
 			{
 				Interlocked.Increment(ref _failed);
@@ -898,6 +939,8 @@ public sealed class CopyJob
 
 	private long _cloudSkipped;
 
+	private long _ignored;
+
 	private long _skipVerified;
 
 	private long _skipMismatch;
@@ -946,6 +989,66 @@ public sealed class CopyJob
 		{
 			return false;
 		}
+	}
+
+	/// <summary>True when a file with the same size and SHA-256 already exists somewhere in the destination tree (not at dst itself).</summary>
+	private bool IsDuplicateOnDestination(FileInfo f, string dst, out string? twin)
+	{
+		twin = null;
+		if (f.Length == 0 || File.Exists(dst))
+		{
+			return false;
+		}
+		try
+		{
+			lock (_dupLock)
+			{
+				if (_dstBySize == null)
+				{
+					_dstBySize = new Dictionary<long, List<string>>();
+					if (Directory.Exists(_dest))
+					{
+						foreach (string path in Directory.EnumerateFiles(_dest, "*", new EnumerationOptions { IgnoreInaccessible = true, RecurseSubdirectories = true, AttributesToSkip = FileAttributes.ReparsePoint }))
+						{
+							long len = new FileInfo(path).Length;
+							if (!_dstBySize.TryGetValue(len, out List<string>? l))
+							{
+								_dstBySize[len] = l = new List<string>();
+							}
+							l.Add(path);
+						}
+					}
+					Info($"Duplicate check: {_dstBySize.Count:N0} different file sizes found on the destination.");
+				}
+				if (!_dstBySize.TryGetValue(f.Length, out List<string>? cands) || cands.Count == 0)
+				{
+					return false;
+				}
+				string srcHash = Manifest.HashFileAsync(f.FullName, _jobCt).GetAwaiter().GetResult();
+				foreach (string c in cands)
+				{
+					if (!_dupHashCache.TryGetValue(c, out string? h))
+					{
+						h = Manifest.HashFileAsync(c, _jobCt).GetAwaiter().GetResult();
+						_dupHashCache[c] = h;
+					}
+					if (h == srcHash)
+					{
+						twin = c;
+						return true;
+					}
+				}
+			}
+		}
+		catch (OperationCanceledException)
+		{
+			throw;
+		}
+		catch (Exception)
+		{
+			return false;
+		}
+		return false;
 	}
 
 	private Decision Decide(FileInfo s, string dst)
@@ -1112,6 +1215,14 @@ public sealed class CopyJob
 			{
 				Info(m);
 			});
+		}
+		if (_dupSkipped > 0)
+		{
+			Info($"{_dupSkipped:N0} duplicate file(s) ({FormatBytes(_dupBytes)}) were not copied because identical content is already on the destination.");
+		}
+		if (_ignored > 3)
+		{
+			Info($"{_ignored:N0} item(s) in total were left out by .cfignore files.");
 		}
 		if (_cloudSkipped > 1)
 		{

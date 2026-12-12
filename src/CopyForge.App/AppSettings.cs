@@ -62,6 +62,10 @@ internal sealed class AppSettings
 	/// <summary>Write an ASC MHL seal into the destination after each clean copy.</summary>
 	public bool AscMhl { get; set; }
 
+	public bool SkipDuplicates { get; set; }
+
+	public bool AutoReport { get; set; }
+
 	/// <summary>Global hotkey Ctrl+Alt+Shift+V: paste the files copied in Explorer into the folder that is open, with CopyForge.</summary>
 	public bool PasteHotkey { get; set; }
 

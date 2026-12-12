@@ -619,6 +619,63 @@ internal static class Program
 			{
 			}
 		}
+		Console.WriteLine("-- v3.27 features");
+		{
+			string t = Path.Combine(Path.GetTempPath(), "cf_v327_" + Guid.NewGuid().ToString("N"));
+			// .cfignore
+			string src = Path.Combine(t, "src");
+			Directory.CreateDirectory(Path.Combine(src, "node_modules", "x"));
+			Directory.CreateDirectory(Path.Combine(src, "keep", "build"));
+			Directory.CreateDirectory(Path.Combine(src, "keep", "inner"));
+			File.WriteAllText(Path.Combine(src, ".cfignore"), "# comment\n*.tmp\nnode_modules/\nkeep/build/\n!notsupported\n");
+			File.WriteAllText(Path.Combine(src, "a.txt"), "aaa");
+			File.WriteAllText(Path.Combine(src, "junk.tmp"), "x");
+			File.WriteAllText(Path.Combine(src, "keep", "deep.tmp"), "x");
+			File.WriteAllText(Path.Combine(src, "node_modules", "x", "m.js"), "x");
+			File.WriteAllText(Path.Combine(src, "keep", "build", "o.bin"), "x");
+			File.WriteAllText(Path.Combine(src, "keep", "inner", "ok.txt"), "ok");
+			string dst = Path.Combine(t, "dst");
+			JobResult r1 = Run(new JobOptions { Sources = new List<string> { src }, Destination = dst }).GetAwaiter().GetResult();
+			string d = Path.Combine(dst, "src");
+			Check("cfignore: wildcard, folder and anchored-path rules leave items out", File.Exists(Path.Combine(d, "a.txt")) && File.Exists(Path.Combine(d, "keep", "inner", "ok.txt")) && !File.Exists(Path.Combine(d, "junk.tmp")) && !File.Exists(Path.Combine(d, "keep", "deep.tmp")) && !Directory.Exists(Path.Combine(d, "node_modules")) && !Directory.Exists(Path.Combine(d, "keep", "build")), "failed=" + r1.FilesFailed);
+			string dst2 = Path.Combine(t, "dst2");
+			Run(new JobOptions { Sources = new List<string> { src }, Destination = dst2, UseCfIgnore = false }).GetAwaiter().GetResult();
+			Check("cfignore: can be switched off", File.Exists(Path.Combine(dst2, "src", "junk.tmp")) && Directory.Exists(Path.Combine(dst2, "src", "node_modules")));
+			IgnoreSet ig = new IgnoreSet();
+			Check("cfignore: parser skips comments and blank lines", IgnoreSet.ParseLines("# c\n\n  a \r\nb\n").Count == 2 && ig.RuleCount == 0);
+
+			// duplicates by hash
+			string s2 = Path.Combine(t, "s2");
+			string dd = Path.Combine(t, "dd");
+			Directory.CreateDirectory(s2);
+			Directory.CreateDirectory(Path.Combine(dd, "old", "place"));
+			File.WriteAllText(Path.Combine(dd, "old", "place", "copy-of-photo.jpg"), "same content here");
+			File.WriteAllText(Path.Combine(s2, "photo.jpg"), "same content here");
+			File.WriteAllText(Path.Combine(s2, "other.jpg"), "same content HERE");
+			File.WriteAllText(Path.Combine(s2, "new.txt"), "brand new");
+			JobResult r2 = Run(new JobOptions { Sources = new List<string> { s2 }, Destination = dd, Mode = JobMode.Copy, SkipDuplicates = true }).GetAwaiter().GetResult();
+			string dsub = Path.Combine(dd, "s2");
+			Check("duplicates: identical content elsewhere on the destination is not copied again", !File.Exists(Path.Combine(dsub, "photo.jpg")) && File.Exists(Path.Combine(dsub, "other.jpg")) && File.Exists(Path.Combine(dsub, "new.txt")) && r2.FilesFailed == 0, "processed=" + r2.FilesProcessed);
+			string dd2 = Path.Combine(t, "dd2");
+			Directory.CreateDirectory(Path.Combine(dd2, "old"));
+			File.WriteAllText(Path.Combine(dd2, "old", "x.jpg"), "same content here");
+			Run(new JobOptions { Sources = new List<string> { s2 }, Destination = dd2 }).GetAwaiter().GetResult();
+			Check("duplicates: off by default (file copied)", File.Exists(Path.Combine(dd2, "s2", "photo.jpg")));
+
+			// drive health parser
+			DriveHealthInfo h1 = DriveHealth.Parse("Health=Healthy\nOperational=OK\nMedia=SSD\nBus=NVMe\n");
+			DriveHealthInfo h2 = DriveHealth.Parse("Health=Warning\nOperational=OK\nMedia=HDD\nBus=SATA\n");
+			DriveHealthInfo h3 = DriveHealth.Parse("");
+			Check("drive health: healthy / warning / unknown are told apart", h1.Known && !h1.Problem && h2.Known && h2.Problem && !h3.Known && !h3.Problem);
+			Check("drive health: no answer on a non-Windows path", !DriveHealth.Check("/tmp").Known);
+			try
+			{
+				Directory.Delete(t, recursive: true);
+			}
+			catch
+			{
+			}
+		}
 		Console.WriteLine();
 		Console.WriteLine((_fail == 0) ? $"ALL PASSED ({_pass} checks)" : $"FAILED: {_fail} of {_pass + _fail} checks");
 		return (_fail == 0) ? 0 : 1;

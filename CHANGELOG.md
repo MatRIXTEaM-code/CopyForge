@@ -1,5 +1,13 @@
 # Changelog
 
+## 3.27.0
+
+- `cfcopy scrub FOLDER [--notify URL]`: re-checks a backup against its cfmanifest.json (same check as `audit`) and, with `--notify`, sends a message only when something changed or went missing (`--notify-always` also reports clean runs). `schedule add` accepts `scrub`, so a weekly integrity check is one command. The message holds counts only, never file names.
+- Drive health: Diagnostics now asks Windows whether the destination disk is Healthy and warns if it is not. USB sticks and cards usually report nothing; that is shown as "no health information", not as a pass.
+- Copy only: option "skip duplicates" (`--skip-duplicates`, Settings tick): a file is not copied when the same size and SHA-256 already exists elsewhere in the destination tree. Off by default.
+- `.cfignore`: a file of that name in a source folder lists things to leave out (`*.tmp`, `node_modules/`, `build/obj/`; `#` comments; trailing `/` = folders only; `!` lines are not supported and are ignored). It covers that folder and everything below. `--no-cfignore` switches it off.
+- Auto-report: option "Save an HTML report of every job" (`--auto-report`, Settings tick) writes the report into Documents\CopyForge reports.
+
 ## 3.26.2
 
 - History window: the status after "Report (HTML)" was cut off ("REPORT SAVED IN D…"); it now just says REPORT SAVED.

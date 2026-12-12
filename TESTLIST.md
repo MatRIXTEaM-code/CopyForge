@@ -1,11 +1,11 @@
-# CopyForge 3.26.2 test list
+# CopyForge 3.27.0 test list
 
 Tick each as you go. "Expect" says what a pass looks like. Tests marked (new) are new since 3.22.
 
 ## A. Install and uninstall (new in 3.23-3.24)
 1. Run `CopyForgeSetup.exe` (accept SmartScreen: More info > Run anyway). Expect: wizard, default folder `%LOCALAPPDATA%\Programs\CopyForge`, no admin prompt.
 2. Install with all boxes ticked. Expect: app starts; icon is the blue tile with orange arrow in window, taskbar, tray; Start Menu and Desktop shortcuts exist.
-3. Settings > Apps > Installed apps. Expect: CopyForge 3.26.2 listed.
+3. Settings > Apps > Installed apps. Expect: CopyForge 3.27.0 listed.
 4. New terminal: `cfcopy --help`. Expect: usage text, from any folder.
 5. Run the setup again while CopyForge is open. Expect: message to close it; after closing, upgrade works.
 6. Pick a folder that already holds other files (e.g. a Documents folder) as install folder. Expect: it installs into a `CopyForge` subfolder inside it; your other files are untouched.
@@ -44,9 +44,9 @@ Tick each as you go. "Expect" says what a pass looks like. Tests marked (new) ar
 29. Run `powershell -ExecutionPolicy Bypass -File "C:\dev\CopyForge-v3.22.0-net10\selftest.ps1"` again. Expect: all passed.
 
 ## G. Repo
-30. GitHub > Actions: the `release` workflow only runs on a tag. Create release tag `v3.26.2` in the GitHub UI. Expect: green run; release has CopyForge.exe, cfcopy.exe, CopyForgeSetup.exe and SHA256SUMS.txt.
+30. GitHub > Actions: the `release` workflow only runs on a tag. Create release tag `v3.27.0` in the GitHub UI. Expect: green run; release has CopyForge.exe, cfcopy.exe, CopyForgeSetup.exe and SHA256SUMS.txt.
 
-## H. New in 3.26.2
+## H. New in 3.27.0
 31. Folder with OneDrive files set to "Free up space" (blue cloud). Copy it in the GUI. Expect: a window "ONLINE-ONLY CLOUD FILES" with a count and size. LEAVE THEM OUT: those files are not copied and the skipped count rises. Run again and choose COPY: Windows downloads them. (Not testable on the build machine: needs real OneDrive placeholders.)
 32. `cfcopy cloudscan "C:\Users\<you>\OneDrive"`. Expect: "N of M file(s) are online-only..." and exit code 1 when N > 0.
 33. `cfcopy copy SRC --to DST --skip-cloud`. Expect: the log says online-only files are left out and how many.
@@ -58,3 +58,13 @@ Tick each as you go. "Expect" says what a pass looks like. Tests marked (new) ar
 39. Tray > "Test a USB stick / card for fake capacity...". Pick a small old stick first. Expect: progress in the log, then PASSED or a failure summary; the test files are removed.
 40. Settings window: all new rows are visible and the bottom row is not clipped. History window: the Report button fits.
 41. Open Diagnostics (Ctrl+D) and close it straight away, three times. Open it again and look at the report. Expect: no "unhandled error" at the bottom of the report.
+
+## I. New in 3.27.0
+42. Settings window: the two new ticks (skip duplicates, save a report of every job) are visible and the bottom buttons are not clipped.
+43. Tick "Save an HTML report of every job", copy a small folder. Expect: "Report saved: ..." in the log and the file in Documents\CopyForge reports.
+44. `cfcopy copy <folder> --to <dest> --manifest`, then `cfcopy scrub <dest>`. Expect: RESULT: clean. Change one file in dest, scrub again. Expect: CHANGED line, exit code 1.
+45. Add `--notify https://ntfy.sh/<your-secret-topic>` to the scrub of a damaged folder. Expect: a phone message with counts only. On a clean folder: no message.
+46. `cfcopy schedule add scrub-weekly --weekly SUN 10:00 -- scrub <dest> --quiet --notify <url>`; then `schedule list`; run it once from Task Scheduler.
+47. Put a `.cfignore` in a source folder with `*.tmp` and `node_modules/`. Copy it. Expect: those are not in the destination and the log says "Left out by .cfignore".
+48. Tick "skip duplicates", copy a folder whose files already exist under another name/subfolder of the destination. Expect: "Duplicate left out" lines and a total in the log; the files are not copied twice.
+49. Press Ctrl+D (Diagnostics) with a fixed internal disk as destination. Expect: a "Destination disk health" line (Healthy). With a USB stick: "reports no health information" is normal.

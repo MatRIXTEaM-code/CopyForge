@@ -1638,6 +1638,7 @@ public sealed class MainForm : Form
 		jobOptions.VersionKeepDays = _cfg.VersionKeepDays;
 		jobOptions.VersionKeepCount = _cfg.VersionKeepCount;
 		jobOptions.AscMhl = _cfg.AscMhl && CurrentMode != JobMode.Delete;
+		jobOptions.SkipDuplicates = _cfg.SkipDuplicates && CurrentMode == JobMode.Copy;
 		jobOptions.ResumeMB = _cfg.ResumeMB;
 		jobOptions.LogPath = (_cfg.WriteLog ? AppSettings.LogPath : "");
 		jobOptions.Include = _fInc.Text;
@@ -2123,6 +2124,22 @@ public sealed class MainForm : Form
 			if (_lastRec != null)
 			{
 				JobHistory.Append(_lastRec, "gui");
+				if (_cfg.AutoReport)
+				{
+					try
+					{
+						HistoryEntry autoEntry = JobHistory.FromRecord(_lastRec, "gui");
+						string autoDir = System.IO.Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments), "CopyForge reports");
+						System.IO.Directory.CreateDirectory(autoDir);
+						string autoFile = System.IO.Path.Combine(autoDir, "CopyForge-report-" + autoEntry.Started.ToString("yyyyMMdd-HHmmss") + ".html");
+						HtmlReport.Write(autoFile, autoEntry, includeFiles: true);
+						_log.Add("Report saved: " + autoFile, Theme.Ok);
+					}
+					catch (Exception autoEx)
+					{
+						_log.Add("Could not save the report: " + autoEx.Message, Theme.Warn);
+					}
+				}
 			}
 			_ejectPath = _job?.EjectPendingPath;
 			_job = null;
