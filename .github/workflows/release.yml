@@ -27,7 +27,7 @@ jobs:
           Get-FileHash CopyForge.exe,cfcopy.exe,CopyForgeSetup.exe -Algorithm SHA256 | ForEach-Object { "$($_.Hash.ToLower())  $(Split-Path $_.Path -Leaf)" } | Out-File SHA256SUMS.txt -Encoding ascii
           $sums = Get-Content SHA256SUMS.txt -Raw
           "## SHA-256 checksums`n`n``````n$sums``````n`nCheck a download with: ``Get-FileHash CopyForge.exe -Algorithm SHA256``" | Out-File notes.md -Encoding utf8
-      - uses: softprops/action-gh-release@efb35369e0ad2afab669f228072c1b0d510eae64 # v3.0.3
+      - uses: softprops/action-gh-release@88b783939ccdbabad21b9a37510aed7fad5f2e60 # v3.0.5
         with:
           files: |
             out/CopyForge.exe
