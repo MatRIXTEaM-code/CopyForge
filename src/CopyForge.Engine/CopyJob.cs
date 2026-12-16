@@ -1342,6 +1342,7 @@ public sealed class CopyJob
 			FileItem cur = it;
 			bool usedShadow = false;
 			int attempt = 0;
+			int reconnects = 0;
 			while (true)
 			{
 				try
@@ -1375,9 +1376,15 @@ public sealed class CopyJob
 					}
 					Interlocked.Increment(ref _nRetries);
 					Info($"Retry {attempt + 1}/{_o.Retries}: {Path.GetFileName(it.Src)} - {Explain(ex2, it)}");
-					if (!(await WaitBeforeRetryAsync(it, attempt, ct).ConfigureAwait(continueOnCapturedContext: false)))
+					int waited = await WaitBeforeRetryAsync(it, attempt, ct).ConfigureAwait(continueOnCapturedContext: false);
+					if (waited == 0)
 					{
 						throw;
+					}
+					if (waited == 2 && ++reconnects <= 8)
+					{
+						// The drive dropped off and came back (flaky USB port/stick): that is not the file's fault, so it does not use up a retry.
+						attempt--;
 					}
 					goto IL_046b;
 				}
@@ -1465,7 +1472,12 @@ public sealed class CopyJob
 		}
 	}
 
-	private async Task<bool> WaitBeforeRetryAsync(FileItem it, int attempt, CancellationToken ct)
+	private long _settleUntilTicks;
+
+	private long _dropEvents;
+
+	/// <summary>0 = give up, 1 = waited and try again, 2 = the destination dropped off and came back (settled, try again without using a retry).</summary>
+	private async Task<int> WaitBeforeRetryAsync(FileItem it, int attempt, CancellationToken ct)
 	{
 		_dirsMade.Clear();
 		if (!DestinationAvailable())
@@ -1477,14 +1489,30 @@ public sealed class CopyJob
 				await WaitIfPaused(ct).ConfigureAwait(continueOnCapturedContext: false);
 				if (DestinationAvailable())
 				{
-					Info("The destination is back - continuing.");
-					return true;
+					long drops = Interlocked.Increment(ref _dropEvents);
+					// Let the device settle (all workers wait on the same clock) and lengthen the pause the more often it drops.
+					long until = DateTime.UtcNow.AddSeconds(Math.Min(30, 3 + 2 * drops)).Ticks;
+					long cur;
+					while ((cur = Interlocked.Read(ref _settleUntilTicks)) < until && Interlocked.CompareExchange(ref _settleUntilTicks, until, cur) != cur)
+					{
+					}
+					Info($"The destination is back - letting it settle for a few seconds (drop #{drops}).");
+					if (drops == 3)
+					{
+						Info("WARNING: the destination has dropped off 3 times. That is the USB port, cable, hub or the stick itself (not CopyForge). Try a port on the back of the PC without a hub, a different stick, and run chkdsk on it.");
+					}
+					TimeSpan left = new DateTime(Interlocked.Read(ref _settleUntilTicks), DateTimeKind.Utc) - DateTime.UtcNow;
+					if (left > TimeSpan.Zero)
+					{
+						await Task.Delay(left, ct).ConfigureAwait(continueOnCapturedContext: false);
+					}
+					return 2;
 				}
 			}
-			return false;
+			return 0;
 		}
 		await Task.Delay(TimeSpan.FromSeconds((double)(_o.RetryWaitSeconds * (attempt + 1))), ct).ConfigureAwait(continueOnCapturedContext: false);
-		return true;
+		return 1;
 	}
 
 	private string Explain(Exception ex, FileItem it)

@@ -1,5 +1,9 @@
 # Changelog
 
+## 3.27.2
+
+- A drive that drops off and comes back (USB stick or port resetting) no longer burns a file's 3 retries in a few seconds. After a reconnect the copy now lets the device settle (3 s, longer with each drop, up to 30 s, shared by all workers) and the file's retry count is not used up (up to 8 reconnects per file). After 3 drops the log says plainly that the port, cable, hub or stick is at fault.
+
 ## 3.27.1 (security hardening)
 
 - Checksum-file check (`hashcheck`): the "path leaves the folder" test now requires a folder separator, so a sibling folder with the same name prefix (C:\data vs C:\data2) can no longer slip through.
